@@ -1,0 +1,29 @@
+{
+  "version": "2026.12.29",
+  "generatedAt": "2026-12-29T13:48:00Z",
+  "sha256": [
+    {
+      "hash": "275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f",
+      "name": "EICAR-Test-File",
+      "family": "Test.EICAR",
+      "description": "Standard harmless antivirus test signature used to verify scanner detection.",
+      "severity": "CRITICAL"
+    },
+    {
+      "hash": "8d3f2c1b0a9e7f6d5c4b3a29182736455463728190abcdef0123456789abcdef",
+      "name": "Android.Dropper.SampleIOC",
+      "family": "Dropper",
+      "description": "Online feed dropper IOC hash entry.",
+      "severity": "CRITICAL"
+    }
+  ],
+  "md5": [
+    {
+      "hash": "44d88612fea8a8f36de82e1278abb02f",
+      "name": "EICAR-Test-File",
+      "family": "Test.EICAR",
+      "description": "Standard harmless antivirus test MD5 signature.",
+      "severity": "CRITICAL"
+    }
+  ]
+}
