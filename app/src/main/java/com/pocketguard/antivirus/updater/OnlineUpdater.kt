@@ -14,7 +14,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * HTTPS-only updater for PocketGuard APK releases and online threat-signature feeds.
+ * HTTPS-only updater for PrysmApkGuard APK releases and online threat-signature feeds.
  * Always verifies the downloaded APK's SHA-256 checksum before launching the installer.
  */
 class OnlineUpdater(private val context: Context) {
@@ -40,7 +40,7 @@ class OnlineUpdater(private val context: Context) {
             // Remove stale APK files before saving the new update
             updatesDir.listFiles()?.forEach { if (it.isFile) it.delete() }
 
-            val target = File(updatesDir, "PocketGuard-${manifest.versionName}.apk")
+            val target = File(updatesDir, "PrysmApkGuard-${manifest.versionName}.apk")
             val temp = File(updatesDir, "download.apk.part")
 
             val conn = openHttpsConnection(manifest.apkUrl)
@@ -153,7 +153,7 @@ class OnlineUpdater(private val context: Context) {
             connectTimeout = 15_000
             readTimeout = 25_000
             requestMethod = "GET"
-            setRequestProperty("User-Agent", "PocketGuard-Android")
+            setRequestProperty("User-Agent", "PrysmApkGuard-Android")
         }
     }
 }

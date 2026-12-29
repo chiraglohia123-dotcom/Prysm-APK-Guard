@@ -134,7 +134,7 @@ fun ShieldScreen(
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        text = "PocketGuard",
+                        text = "Prysm APK Guard",
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold,
                         color = PgColors.TextPrimary
@@ -393,7 +393,7 @@ fun ShieldScreen(
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            text = "All scanning runs 100% offline on your phone — no files are uploaded. Because Android isolates other apps' private data, PocketGuard inspects shared files, downloads, APKs, permissions, and archives without requiring root. Definitions v${state.signatureVersion} (${state.signatureCount} checks).",
+                            text = "All scanning runs 100% offline on your phone — no files are uploaded. Because Android isolates other apps' private data, Prysm APK Guard inspects shared files, downloads, APKs, permissions, and archives without requiring root. Definitions v${state.signatureVersion} (${state.signatureCount} checks).",
                             style = MaterialTheme.typography.bodySmall,
                             color = PgColors.TextSecondary
                         )

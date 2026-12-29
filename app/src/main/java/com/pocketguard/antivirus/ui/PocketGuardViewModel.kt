@@ -170,7 +170,7 @@ class PocketGuardViewModel(application: Application) : AndroidViewModel(applicat
                 _uiState.update {
                     it.copy(
                         appUpdateState = AppUpdateState.ReadyToInstall(manifest, apkFile.absolutePath),
-                        bannerMessage = "PocketGuard v${manifest.versionName} downloaded and SHA-256 verified."
+                        bannerMessage = "Prysm APK Guard v${manifest.versionName} downloaded and SHA-256 verified."
                     )
                 }
             }.onFailure { err ->
@@ -184,7 +184,7 @@ class PocketGuardViewModel(application: Application) : AndroidViewModel(applicat
     fun installDownloadedUpdate(apkPath: String) {
         if (!onlineUpdater.canInstallPackages()) {
             _uiState.update {
-                it.copy(bannerMessage = "Allow 'Install unknown apps' for PocketGuard, then tap Install Update again.")
+                it.copy(bannerMessage = "Allow 'Install unknown apps' for Prysm APK Guard, then tap Install Update again.")
             }
             onlineUpdater.launchInstallUnknownAppsSettings()
             return

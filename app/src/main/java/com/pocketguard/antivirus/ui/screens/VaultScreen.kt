@@ -277,7 +277,7 @@ private fun OnlineUpdatesCard(
             ) {
                 Column {
                     Text(
-                        text = "PocketGuard v${state.currentVersionName}",
+                        text = "Prysm APK Guard v${state.currentVersionName}",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         color = PgColors.TextPrimary
@@ -306,7 +306,7 @@ private fun OnlineUpdatesCard(
                         value = repoDraft,
                         onValueChange = { repoDraft = it },
                         label = { Text("GitHub Repo (owner/repo)") },
-                        placeholder = { Text("username/PocketGuard") },
+                        placeholder = { Text("username/Prysm-APK-Guard") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )

@@ -1,6 +1,6 @@
-# PocketGuard — Android Offline Antivirus
+# Prysm APK Guard — Android Offline Antivirus
 
-PocketGuard is a Kotlin + Jetpack Compose Android antivirus focused on **file & download malware scanning (signature + heuristic)**, paired with **installed app / APK auditing** and a private **Quarantine Vault**.
+Prysm APK Guard is a Kotlin + Jetpack Compose Android antivirus focused on **file & download malware scanning (signature + heuristic)**, paired with **installed app / APK auditing** and a private **Quarantine Vault**.
 
 Everything runs **100% offline** on the device — no files or app lists are uploaded.
 
@@ -29,7 +29,7 @@ Everything runs **100% offline** on the device — no files or app lists are upl
 ## Project Structure
 
 ```
-PocketGuard/
+Prysm-APK-Guard/
 ├── app/src/main/java/com/pocketguard/antivirus/
 │   ├── MainActivity.kt
 │   ├── model/ScanModels.kt
@@ -44,6 +44,11 @@ PocketGuard/
 │   │   ├── FileScanner.kt
 │   │   ├── AppPermissionAuditor.kt
 │   │   └── AppScanner.kt
+│   ├── updater/
+│   │   ├── UpdateModels.kt
+│   │   ├── UpdateParsers.kt
+│   │   ├── SignatureFeedStore.kt
+│   │   └── OnlineUpdater.kt
 │   └── ui/
 │       ├── PocketGuardViewModel.kt
 │       ├── theme/Theme.kt
@@ -61,33 +66,34 @@ PocketGuard/
 Requirements: JDK 17+, Android SDK (API 35), Gradle 8.8+.
 
 ```bash
-# Run unit tests for the scanning engine & quarantine vault
+# Run unit tests for the scanning engine, updater & quarantine vault
 ./gradlew testDebugUnitTest
 
-# Build debug APK
-./gradlew assembleDebug
+# Build release APK
+./gradlew assembleRelease
 ```
 
-The debug APK is generated at:
-`app/build/outputs/apk/debug/app-debug.apk`
+The release APK is generated at:
+`app/build/outputs/apk/release/app-release.apk`
 
 Install onto a connected Android device with USB debugging enabled:
 
 ```bash
-adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb install -r app/build/outputs/apk/release/app-release.apk
 ```
 
-## Online Updates (v1.1.0+)
+## Online Updates (v1.2.0+)
 
-Scanning stays 100% on-device — no files or app lists are ever uploaded. PocketGuard uses HTTPS only to check for updates when you tap **Check App** or **Update Defs** in **Vault → Online Updates**:
+Scanning stays 100% on-device — no files or app lists are ever uploaded. Prysm APK Guard uses HTTPS only to check for updates when you tap **Check App** or **Update Defs** in **Vault → Online Updates**:
 
-- **App updates:** Fetches `https://github.com/chiraglohia123-dotcom/PocketGuard/releases/latest/download/version.json`, downloads the APK, **verifies its SHA-256 checksum**, and launches Android's installer via `FileProvider`.
-- **Signature definition updates:** Fetches `https://raw.githubusercontent.com/chiraglohia123-dotcom/PocketGuard/main/updates/signatures.json`, validates all hashes, saves them privately, and merges them into `SignatureDatabase`.
+- **App updates:** Fetches `https://github.com/chiraglohia123-dotcom/Prysm-APK-Guard/releases/latest/download/version.json`, downloads the APK, **verifies its SHA-256 checksum**, and launches Android's installer via `FileProvider`.
+- **Signature definition updates:** Fetches `https://raw.githubusercontent.com/chiraglohia123-dotcom/Prysm-APK-Guard/main/updates/signatures.json`, validates all hashes, saves them privately, and merges them into `SignatureDatabase`.
 
 ## Security & Android Sandbox Notes
 
-PocketGuard follows Android's real security model and does not claim root/kernel powers:
+Prysm APK Guard follows Android's real security model and does not claim root/kernel powers:
 - Third-party apps on unrooted Android cannot inspect other apps' private `/data/data/` directories or intercept kernel syscalls.
 - For full real-time OS-level protection, keep **Google Play Protect** enabled alongside on-demand scanning.
-- Granting "All files access" is **optional** — PocketGuard works without it using Android's private file/folder pickers.
+- Granting "All files access" is **optional** — Prysm APK Guard works without it using Android's private file/folder pickers.
 - The built-in EICAR test string is assembled dynamically at runtime so development machines and source scanners do not falsely flag the repository.
+- The Android package ID (`com.pocketguard.antivirus`) is kept unchanged so existing v1.0.0 / v1.1.0 installs upgrade in place without losing Quarantine or history data.

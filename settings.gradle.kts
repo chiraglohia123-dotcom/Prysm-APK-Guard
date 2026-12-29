@@ -20,5 +20,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "PocketGuard"
+rootProject.name = "PrysmApkGuard"
 include(":app")

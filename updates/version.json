@@ -1,8 +1,8 @@
 {
-  "versionCode": 2,
-  "versionName": "1.1.0",
-  "apkUrl": "https://github.com/chiraglohia123-dotcom/PocketGuard/releases/download/v1.1.0/PocketGuard-1.1.0.apk",
-  "sha256": "dc5b39a369845abcb3affafb3bb637257697d2cea9d43660834490e6f5bd1ae0",
-  "notes": "Adds verified HTTPS in-app APK updater (SHA-256 checked via FileProvider), live signature definition feed sync, and pre-configured GitHub update source.",
-  "publishedAt": "2026-12-29T17:05:00Z"
+  "versionCode": 3,
+  "versionName": "1.2.0",
+  "apkUrl": "https://github.com/chiraglohia123-dotcom/Prysm-APK-Guard/releases/download/v1.2.0/Prysm-APK-Guard-1.2.0.apk",
+  "sha256": "8935615d45743b5e515f08b96ab99689a56e3f0392a554e592ecda4cb18fbf7c",
+  "notes": "Rebranded to Prysm APK Guard with updated GitHub repository (chiraglohia123-dotcom/Prysm-APK-Guard) and seamless in-place upgrade from PocketGuard v1.0.0/v1.1.0.",
+  "publishedAt": "2026-12-29T17:15:00Z"
 }

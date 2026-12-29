@@ -488,7 +488,7 @@ private fun FileDetailSheet(
             }
         } else if (result.quarantined) {
             Text(
-                text = "This file is isolated inside PocketGuard's Vault. Manage it from the Vault tab.",
+                text = "This file is isolated inside Prysm APK Guard's Vault. Manage it from the Vault tab.",
                 style = MaterialTheme.typography.bodySmall,
                 color = PgColors.Amber
             )
