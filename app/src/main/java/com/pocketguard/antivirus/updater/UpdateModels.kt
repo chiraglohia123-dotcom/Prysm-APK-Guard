@@ -21,7 +21,12 @@ data class ParsedSignatureFeed(
 data class UpdateConfig(
     val githubRepo: String = "",
     val definitionsUrl: String = "",
-    val lastDefinitionsSyncMillis: Long = 0L
+    val lastDefinitionsSyncMillis: Long = 0L,
+    val autoUpdateDefinitions: Boolean = true,
+    val autoUpdateWifiOnly: Boolean = true,
+    val autoUpdateIntervalHours: Int = 24,
+    val lastAutoSyncAttemptMillis: Long = 0L,
+    val lastAutoSyncResult: String = ""
 ) {
     val resolvedVersionUrl: String?
         get() {
@@ -41,8 +46,20 @@ data class UpdateConfig(
             return "https://raw.githubusercontent.com/$clean/main/updates/signatures.json"
         }
 
+    val normalizedIntervalHours: Int
+        get() = autoUpdateIntervalHours.coerceIn(1, 720)
+
+    fun isDefinitionsSyncDue(nowMillis: Long): Boolean {
+        if (!autoUpdateDefinitions) return false
+        if (resolvedDefinitionsUrl == null) return false
+        if (lastDefinitionsSyncMillis <= 0L) return true
+        val intervalMillis = normalizedIntervalHours * 60L * 60L * 1000L
+        return (nowMillis - lastDefinitionsSyncMillis) >= intervalMillis
+    }
+
     companion object {
         private val REPO_REGEX = Regex("^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$")
+        val INTERVAL_OPTIONS_HOURS = listOf(12, 24, 168)
     }
 }
 

@@ -62,6 +62,7 @@ import com.pocketguard.antivirus.model.Severity
 import com.pocketguard.antivirus.scanner.AppPermissionAuditor
 import com.pocketguard.antivirus.ui.PocketGuardUiState
 import com.pocketguard.antivirus.ui.components.FindingDetailCard
+import com.pocketguard.antivirus.ui.components.RiskArcIndicator
 import com.pocketguard.antivirus.ui.components.RiskMeterBar
 import com.pocketguard.antivirus.ui.components.ScanProgressCard
 import com.pocketguard.antivirus.ui.components.SeverityBadge
@@ -96,9 +97,7 @@ fun AppsScreen(
     }
 
     LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(PgColors.Background),
+        modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -291,9 +290,10 @@ private fun AppDetailSheet(app: AppRiskResult) {
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            RiskArcIndicator(score = app.riskScore, severity = app.severity)
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = app.appName,
@@ -306,8 +306,9 @@ private fun AppDetailSheet(app: AppRiskResult) {
                     style = MaterialTheme.typography.bodySmall,
                     color = PgColors.TextMuted
                 )
+                Spacer(Modifier.height(6.dp))
+                SeverityBadge(severity = app.severity)
             }
-            SeverityBadge(severity = app.severity)
         }
 
         RiskMeterBar(score = app.riskScore, severity = app.severity)

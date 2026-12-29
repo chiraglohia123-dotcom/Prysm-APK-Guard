@@ -134,4 +134,57 @@ class UpdateParsersTest {
             db.lookupSha256("275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f")?.name
         )
     }
+
+    @Test
+    fun `isDefinitionsSyncDue respects toggle repo and interval`() {
+        val now = 1_700_000_000_000L
+        val hour = 60L * 60L * 1000L
+
+        val disabled = UpdateConfig(
+            githubRepo = "chiraglohia123-dotcom/Prysm-APK-Guard",
+            autoUpdateDefinitions = false
+        )
+        assertFalse(disabled.isDefinitionsSyncDue(now))
+
+        val noSource = UpdateConfig(autoUpdateDefinitions = true)
+        assertFalse(noSource.isDefinitionsSyncDue(now))
+
+        val neverSynced = UpdateConfig(
+            githubRepo = "chiraglohia123-dotcom/Prysm-APK-Guard",
+            autoUpdateDefinitions = true,
+            lastDefinitionsSyncMillis = 0L
+        )
+        assertTrue(neverSynced.isDefinitionsSyncDue(now))
+
+        val fresh = neverSynced.copy(
+            lastDefinitionsSyncMillis = now - 6 * hour,
+            autoUpdateIntervalHours = 24
+        )
+        assertFalse(fresh.isDefinitionsSyncDue(now))
+
+        val stale = neverSynced.copy(
+            lastDefinitionsSyncMillis = now - 25 * hour,
+            autoUpdateIntervalHours = 24
+        )
+        assertTrue(stale.isDefinitionsSyncDue(now))
+    }
+
+    @Test
+    fun `scanRepository persists auto update configuration`() {
+        val dir = tempFolder.newFolder("repo")
+        val repo = com.pocketguard.antivirus.data.ScanRepository(dir)
+        val saved = UpdateConfig(
+            githubRepo = "chiraglohia123-dotcom/Prysm-APK-Guard",
+            definitionsUrl = "",
+            lastDefinitionsSyncMillis = 123456L,
+            autoUpdateDefinitions = true,
+            autoUpdateWifiOnly = false,
+            autoUpdateIntervalHours = 12,
+            lastAutoSyncAttemptMillis = 123456L,
+            lastAutoSyncResult = "Auto-updated to v2026.12.29"
+        )
+        repo.saveUpdateConfig(saved)
+        val loaded = repo.loadUpdateConfig("")
+        assertEquals(saved, loaded)
+    }
 }

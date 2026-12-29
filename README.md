@@ -82,12 +82,13 @@ Install onto a connected Android device with USB debugging enabled:
 adb install -r app/build/outputs/apk/release/app-release.apk
 ```
 
-## Online Updates (v1.2.0+)
+## Online Updates (v1.3.0+)
 
-Scanning stays 100% on-device — no files or app lists are ever uploaded. Prysm APK Guard uses HTTPS only to check for updates when you tap **Check App** or **Update Defs** in **Vault → Online Updates**:
+Scanning stays 100% on-device — no files or app lists are ever uploaded. Prysm APK Guard uses HTTPS only to check for updates:
 
-- **App updates:** Fetches `https://github.com/chiraglohia123-dotcom/Prysm-APK-Guard/releases/latest/download/version.json`, downloads the APK, **verifies its SHA-256 checksum**, and launches Android's installer via `FileProvider`.
-- **Signature definition updates:** Fetches `https://raw.githubusercontent.com/chiraglohia123-dotcom/Prysm-APK-Guard/main/updates/signatures.json`, validates all hashes, saves them privately, and merges them into `SignatureDatabase`.
+- **Automatic definition updates:** Uses Android's native `JobScheduler` (battery-not-low + reboot-persistent via `RECEIVE_BOOT_COMPLETED`) plus a silent startup check when stale. Configurable in **Vault → Online Updates** (**Every 12h / Daily / Weekly**, **Wi-Fi only** toggle).
+- **Manual definition updates:** Fetches `https://raw.githubusercontent.com/chiraglohia123-dotcom/Prysm-APK-Guard/main/updates/signatures.json`, validates all hashes, saves them privately, and merges them into `SignatureDatabase`.
+- **App updates:** Fetches `updates/version.json`, downloads the APK over HTTPS, **verifies its SHA-256 checksum**, and launches Android's installer via `FileProvider`.
 
 ## Security & Android Sandbox Notes
 

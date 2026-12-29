@@ -19,6 +19,7 @@ import com.pocketguard.antivirus.scanner.FileScanner
 import com.pocketguard.antivirus.scanner.SignatureDatabase
 import com.pocketguard.antivirus.updater.AppReleaseManifest
 import com.pocketguard.antivirus.updater.AppUpdateState
+import com.pocketguard.antivirus.updater.DefinitionSyncScheduler
 import com.pocketguard.antivirus.updater.OnlineUpdater
 import com.pocketguard.antivirus.updater.SignatureFeedStore
 import com.pocketguard.antivirus.updater.UpdateConfig
@@ -85,12 +86,35 @@ class PocketGuardViewModel(application: Application) : AndroidViewModel(applicat
     )
     val uiState: StateFlow<PocketGuardUiState> = _uiState.asStateFlow()
 
+    init {
+        val initialConfig = _uiState.value.updateConfig
+        DefinitionSyncScheduler.schedule(application, initialConfig)
+        maybeAutoUpdateDefinitions(initialConfig)
+    }
+
     fun selectTab(tab: DashboardTab) {
         _uiState.update { it.copy(activeTab = tab) }
     }
 
     fun refreshPermissions() {
         _uiState.update { it.copy(hasDirectStorageAccess = fileScanner.hasDirectStorageAccess()) }
+    }
+
+    fun refreshAutoSyncState() {
+        val reloadedConfig = repository.loadUpdateConfig(BuildConfig.DEFAULT_UPDATE_REPO)
+        val reloadedDb = feedStore.loadSignatureDatabase()
+        if (reloadedDb.version != signatures.version || reloadedDb.totalSignatures != signatures.totalSignatures) {
+            signatures = reloadedDb
+            fileScanner = FileScanner(getApplication(), signatures)
+            appScanner = AppScanner(getApplication(), signatures)
+        }
+        _uiState.update {
+            it.copy(
+                updateConfig = reloadedConfig,
+                signatureVersion = signatures.version,
+                signatureCount = signatures.totalSignatures
+            )
+        }
     }
 
     fun dismissBanner() {
@@ -112,6 +136,7 @@ class PocketGuardViewModel(application: Application) : AndroidViewModel(applicat
             definitionsUrl = definitionsUrl.trim()
         )
         repository.saveUpdateConfig(updated)
+        DefinitionSyncScheduler.schedule(getApplication(), updated)
         _uiState.update {
             it.copy(
                 updateConfig = updated,
@@ -119,6 +144,24 @@ class PocketGuardViewModel(application: Application) : AndroidViewModel(applicat
                 bannerMessage = "Update source saved."
             )
         }
+    }
+
+    fun updateAutoSyncConfig(transform: (UpdateConfig) -> UpdateConfig) {
+        val updated = transform(_uiState.value.updateConfig)
+        repository.saveUpdateConfig(updated)
+        DefinitionSyncScheduler.schedule(getApplication(), updated)
+        _uiState.update { it.copy(updateConfig = updated) }
+        if (updated.autoUpdateDefinitions) {
+            maybeAutoUpdateDefinitions(updated)
+        }
+    }
+
+    private fun maybeAutoUpdateDefinitions(config: UpdateConfig) {
+        if (_uiState.value.isUpdatingDefinitions) return
+        val now = System.currentTimeMillis()
+        if (!config.isDefinitionsSyncDue(now)) return
+        if (!DefinitionSyncScheduler.isNetworkAllowed(getApplication(), config.autoUpdateWifiOnly)) return
+        updateDefinitions(isAuto = true)
     }
 
     fun checkForAppUpdates() {
@@ -197,28 +240,41 @@ class PocketGuardViewModel(application: Application) : AndroidViewModel(applicat
             }
     }
 
-    fun updateDefinitions() {
+    fun updateDefinitions(isAuto: Boolean = false) {
         val url = _uiState.value.updateConfig.resolvedDefinitionsUrl
         if (url == null) {
-            _uiState.update {
-                it.copy(
-                    definitionsStatusMessage = "Set a GitHub repository (owner/repo) or an HTTPS signatures.json URL first."
-                )
+            if (!isAuto) {
+                _uiState.update {
+                    it.copy(
+                        definitionsStatusMessage = "Set a GitHub repository (owner/repo) or an HTTPS signatures.json URL first."
+                    )
+                }
             }
             return
         }
         viewModelScope.launch {
             _uiState.update {
-                it.copy(isUpdatingDefinitions = true, definitionsStatusMessage = "Downloading signature feed...")
+                it.copy(
+                    isUpdatingDefinitions = true,
+                    definitionsStatusMessage = if (isAuto) "Checking definitions automatically..." else "Downloading signature feed..."
+                )
             }
+            val now = System.currentTimeMillis()
             onlineUpdater.fetchDefinitionsJson(url)
                 .mapCatching { json -> feedStore.saveFeedJson(json).getOrThrow() }
                 .onSuccess { feed ->
                     signatures = feedStore.loadSignatureDatabase()
                     fileScanner = FileScanner(getApplication(), signatures)
                     appScanner = AppScanner(getApplication(), signatures)
+                    val summary = if (isAuto) {
+                        "Auto-updated to v${feed.version} (+${feed.sha256.size} SHA-256, +${feed.md5.size} MD5)."
+                    } else {
+                        "Updated to v${feed.version} (+${feed.sha256.size} SHA-256, +${feed.md5.size} MD5)."
+                    }
                     val updatedConfig = _uiState.value.updateConfig.copy(
-                        lastDefinitionsSyncMillis = System.currentTimeMillis()
+                        lastDefinitionsSyncMillis = now,
+                        lastAutoSyncAttemptMillis = now,
+                        lastAutoSyncResult = summary
                     )
                     repository.saveUpdateConfig(updatedConfig)
                     _uiState.update {
@@ -227,16 +283,27 @@ class PocketGuardViewModel(application: Application) : AndroidViewModel(applicat
                             updateConfig = updatedConfig,
                             signatureVersion = signatures.version,
                             signatureCount = signatures.totalSignatures,
-                            definitionsStatusMessage = "Updated to v${feed.version} (+${feed.sha256.size} SHA-256, +${feed.md5.size} MD5).",
-                            bannerMessage = "Definitions updated to v${feed.version}."
+                            definitionsStatusMessage = summary,
+                            bannerMessage = if (isAuto) it.bannerMessage else "Definitions updated to v${feed.version}."
                         )
                     }
                 }
                 .onFailure { err ->
+                    val errMsg = if (isAuto) {
+                        "Auto-sync failed: ${err.message ?: "network error"}"
+                    } else {
+                        "Definition update failed: ${err.message ?: "unknown error"}"
+                    }
+                    val updatedConfig = _uiState.value.updateConfig.copy(
+                        lastAutoSyncAttemptMillis = now,
+                        lastAutoSyncResult = errMsg
+                    )
+                    repository.saveUpdateConfig(updatedConfig)
                     _uiState.update {
                         it.copy(
                             isUpdatingDefinitions = false,
-                            definitionsStatusMessage = "Definition update failed: ${err.message ?: "unknown error"}"
+                            updateConfig = updatedConfig,
+                            definitionsStatusMessage = errMsg
                         )
                     }
                 }

@@ -66,6 +66,8 @@ import com.pocketguard.antivirus.model.FileScanResult
 import com.pocketguard.antivirus.model.Severity
 import com.pocketguard.antivirus.ui.PocketGuardUiState
 import com.pocketguard.antivirus.ui.components.FindingDetailCard
+import com.pocketguard.antivirus.ui.components.GlassCard
+import com.pocketguard.antivirus.ui.components.RiskArcIndicator
 import com.pocketguard.antivirus.ui.components.RiskMeterBar
 import com.pocketguard.antivirus.ui.components.ScanProgressCard
 import com.pocketguard.antivirus.ui.components.SeverityBadge
@@ -104,9 +106,7 @@ fun FilesScreen(
     }
 
     LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(PgColors.Background),
+        modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -357,9 +357,12 @@ private fun FileDetailSheet(
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            if (result.skippedReason == null) {
+                RiskArcIndicator(score = result.riskScore, severity = result.severity)
+            }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = result.fileName,
@@ -367,6 +370,7 @@ private fun FileDetailSheet(
                     fontWeight = FontWeight.Bold,
                     color = PgColors.TextPrimary
                 )
+                Spacer(Modifier.height(2.dp))
                 Text(
                     text = result.displayPath,
                     style = MaterialTheme.typography.bodySmall,
@@ -374,9 +378,9 @@ private fun FileDetailSheet(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
+                Spacer(Modifier.height(6.dp))
+                SeverityBadge(severity = result.severity)
             }
-            Spacer(Modifier.width(8.dp))
-            SeverityBadge(severity = result.severity)
         }
 
         if (result.skippedReason != null) {

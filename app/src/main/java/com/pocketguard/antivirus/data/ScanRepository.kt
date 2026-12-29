@@ -95,7 +95,12 @@ class ScanRepository(baseDir: File) {
             UpdateConfig(
                 githubRepo = obj.optString("githubRepo", defaultGithubRepo),
                 definitionsUrl = obj.optString("definitionsUrl", ""),
-                lastDefinitionsSyncMillis = obj.optLong("lastDefinitionsSyncMillis", 0L)
+                lastDefinitionsSyncMillis = obj.optLong("lastDefinitionsSyncMillis", 0L),
+                autoUpdateDefinitions = obj.optBoolean("autoUpdateDefinitions", true),
+                autoUpdateWifiOnly = obj.optBoolean("autoUpdateWifiOnly", true),
+                autoUpdateIntervalHours = obj.optInt("autoUpdateIntervalHours", 24).coerceIn(1, 720),
+                lastAutoSyncAttemptMillis = obj.optLong("lastAutoSyncAttemptMillis", 0L),
+                lastAutoSyncResult = obj.optString("lastAutoSyncResult", "")
             )
         }.getOrDefault(UpdateConfig(githubRepo = defaultGithubRepo))
     }
@@ -106,6 +111,11 @@ class ScanRepository(baseDir: File) {
             put("githubRepo", config.githubRepo.trim())
             put("definitionsUrl", config.definitionsUrl.trim())
             put("lastDefinitionsSyncMillis", config.lastDefinitionsSyncMillis)
+            put("autoUpdateDefinitions", config.autoUpdateDefinitions)
+            put("autoUpdateWifiOnly", config.autoUpdateWifiOnly)
+            put("autoUpdateIntervalHours", config.normalizedIntervalHours)
+            put("lastAutoSyncAttemptMillis", config.lastAutoSyncAttemptMillis)
+            put("lastAutoSyncResult", config.lastAutoSyncResult)
         }
         updateConfigFile.writeText(obj.toString(2))
     }

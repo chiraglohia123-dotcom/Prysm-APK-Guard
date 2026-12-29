@@ -31,6 +31,9 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -66,6 +69,7 @@ import com.pocketguard.antivirus.ui.components.formatTimestamp
 import com.pocketguard.antivirus.ui.theme.PgColors
 import com.pocketguard.antivirus.updater.AppReleaseManifest
 import com.pocketguard.antivirus.updater.AppUpdateState
+import com.pocketguard.antivirus.updater.UpdateConfig
 
 @Composable
 fun VaultScreen(
@@ -77,12 +81,11 @@ fun VaultScreen(
     onDownloadAppUpdate: (AppReleaseManifest) -> Unit,
     onInstallAppUpdate: (String) -> Unit,
     onUpdateDefinitions: () -> Unit,
-    onSaveUpdateConfig: (String, String) -> Unit
+    onSaveUpdateConfig: (String, String) -> Unit,
+    onUpdateAutoSyncConfig: ((UpdateConfig) -> UpdateConfig) -> Unit
 ) {
     LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(PgColors.Background),
+        modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -115,7 +118,8 @@ fun VaultScreen(
                 onDownloadAppUpdate = onDownloadAppUpdate,
                 onInstallAppUpdate = onInstallAppUpdate,
                 onUpdateDefinitions = onUpdateDefinitions,
-                onSaveUpdateConfig = onSaveUpdateConfig
+                onSaveUpdateConfig = onSaveUpdateConfig,
+                onUpdateAutoSyncConfig = onUpdateAutoSyncConfig
             )
         }
 
@@ -257,7 +261,8 @@ private fun OnlineUpdatesCard(
     onDownloadAppUpdate: (AppReleaseManifest) -> Unit,
     onInstallAppUpdate: (String) -> Unit,
     onUpdateDefinitions: () -> Unit,
-    onSaveUpdateConfig: (String, String) -> Unit
+    onSaveUpdateConfig: (String, String) -> Unit,
+    onUpdateAutoSyncConfig: ((UpdateConfig) -> UpdateConfig) -> Unit
 ) {
     var showSourceEditor by remember { mutableStateOf(false) }
     var repoDraft by remember(state.updateConfig.githubRepo) { mutableStateOf(state.updateConfig.githubRepo) }
@@ -484,6 +489,63 @@ private fun OnlineUpdatesCard(
                     style = MaterialTheme.typography.bodySmall,
                     color = PgColors.TextSecondary
                 )
+            }
+
+            HorizontalDivider(color = PgColors.Border.copy(alpha = 0.7f))
+
+            SettingToggleRow(
+                title = "Automatic Definition Updates",
+                subtitle = "Periodically sync new threat hashes in the background (JobScheduler + on launch).",
+                checked = state.updateConfig.autoUpdateDefinitions,
+                onCheckedChange = { enabled ->
+                    onUpdateAutoSyncConfig { it.copy(autoUpdateDefinitions = enabled) }
+                }
+            )
+
+            if (state.updateConfig.autoUpdateDefinitions) {
+                SettingToggleRow(
+                    title = "Wi-Fi Only",
+                    subtitle = "Wait for an unmetered Wi-Fi connection before syncing automatically.",
+                    checked = state.updateConfig.autoUpdateWifiOnly,
+                    onCheckedChange = { wifiOnly ->
+                        onUpdateAutoSyncConfig { it.copy(autoUpdateWifiOnly = wifiOnly) }
+                    }
+                )
+
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = "Sync Frequency",
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Medium,
+                        color = PgColors.TextSecondary
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        val options = listOf(12 to "Every 12h", 24 to "Daily", 168 to "Weekly")
+                        options.forEach { (hours, label) ->
+                            FilterChip(
+                                selected = state.updateConfig.autoUpdateIntervalHours == hours,
+                                onClick = {
+                                    onUpdateAutoSyncConfig { it.copy(autoUpdateIntervalHours = hours) }
+                                },
+                                label = { Text(label) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = PgColors.EmeraldSoft,
+                                    selectedLabelColor = PgColors.Emerald,
+                                    containerColor = PgColors.Background,
+                                    labelColor = PgColors.TextSecondary
+                                )
+                            )
+                        }
+                    }
+                }
+
+                if (state.updateConfig.lastAutoSyncResult.isNotBlank()) {
+                    Text(
+                        text = "${state.updateConfig.lastAutoSyncResult} (${formatTimestamp(state.updateConfig.lastAutoSyncAttemptMillis)})",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = PgColors.TextMuted
+                    )
+                }
             }
         }
     }
