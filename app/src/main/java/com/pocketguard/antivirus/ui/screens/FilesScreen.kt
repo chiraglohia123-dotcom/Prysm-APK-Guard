@@ -87,6 +87,8 @@ private enum class FileFilter(val label: String) {
 fun FilesScreen(
     state: PocketGuardUiState,
     onScanAllStorage: () -> Unit,
+    onScanInternalStorage: () -> Unit,
+    onScanSdCard: () -> Unit,
     onScanDownloads: () -> Unit,
     onPickFile: () -> Unit,
     onPickFolder: () -> Unit,
@@ -121,7 +123,7 @@ fun FilesScreen(
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "One-click Internal + SD scan, SHA-256 signatures, magic-byte spoofing, script heuristics, entropy, and APK inspection.",
+                    text = "Separate Full, Internal, and SD Card scans with SHA-256 signatures, spoofing checks, heuristics & APK inspection.",
                     style = MaterialTheme.typography.bodySmall,
                     color = PgColors.TextSecondary
                 )
@@ -130,12 +132,37 @@ fun FilesScreen(
 
         if (state.hasDirectStorageAccess) {
             item {
-                com.pocketguard.antivirus.ui.components.GradientActionButton(
-                    text = "Scan All Files (Internal + SD Card)",
-                    icon = Icons.Rounded.Download,
-                    enabled = !state.progress.isScanning,
-                    onClick = onScanAllStorage
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    com.pocketguard.antivirus.ui.components.GradientActionButton(
+                        text = "Full Scan (Internal + SD Card)",
+                        icon = Icons.Rounded.Download,
+                        enabled = !state.progress.isScanning,
+                        onClick = onScanAllStorage
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = onScanInternalStorage,
+                            enabled = !state.progress.isScanning,
+                            border = BorderStroke(1.dp, PgColors.Emerald.copy(alpha = 0.6f)),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Internal Scan", color = PgColors.Emerald, fontWeight = FontWeight.Bold)
+                        }
+                        OutlinedButton(
+                            onClick = onScanSdCard,
+                            enabled = !state.progress.isScanning,
+                            border = BorderStroke(1.dp, PgColors.Violet.copy(alpha = 0.65f)),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("SD Card Scan", color = PgColors.Violet, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
             }
         }
 

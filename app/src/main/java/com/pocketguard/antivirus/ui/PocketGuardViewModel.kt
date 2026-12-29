@@ -15,6 +15,7 @@ import com.pocketguard.antivirus.model.FileScanResult
 import com.pocketguard.antivirus.model.JunkFileItem
 import com.pocketguard.antivirus.model.MemoryStats
 import com.pocketguard.antivirus.model.QuarantineItem
+import com.pocketguard.antivirus.model.RamCleanupResult
 import com.pocketguard.antivirus.model.ScanProgress
 import com.pocketguard.antivirus.model.ScanSession
 import com.pocketguard.antivirus.model.ScannerSettings
@@ -61,7 +62,9 @@ data class PocketGuardUiState(
     val hasDirectStorageAccess: Boolean = false,
     val memoryStats: MemoryStats = MemoryStats(),
     val isClearingCache: Boolean = false,
+    val isCleaningRam: Boolean = false,
     val lastCacheCleanup: CacheCleanupResult? = null,
+    val lastRamCleanup: RamCleanupResult? = null,
     val junkFiles: List<JunkFileItem> = emptyList(),
     val isScanningJunk: Boolean = false,
     val securityReport: DeviceSecurityReport? = null,
@@ -352,7 +355,7 @@ class PocketGuardViewModel(application: Application) : AndroidViewModel(applicat
     fun scanAllStorage(switchToFilesTab: Boolean = true) {
         if (!fileScanner.hasDirectStorageAccess()) {
             _uiState.update {
-                it.copy(bannerMessage = "Enable direct storage access for one-click Internal + SD Card scanning.")
+                it.copy(bannerMessage = "Enable direct storage access for Full Scan (Internal + SD Card).")
             }
             return
         }
@@ -373,17 +376,99 @@ class PocketGuardViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
+    fun scanInternalStorage(switchToFilesTab: Boolean = true) {
+        if (!fileScanner.hasDirectStorageAccess()) {
+            _uiState.update {
+                it.copy(bannerMessage = "Enable direct storage access to scan Internal Storage.")
+            }
+            return
+        }
+        val roots = optimizer.getInternalStorageRoots()
+        if (roots.isEmpty()) {
+            _uiState.update { it.copy(bannerMessage = "Internal Storage root not readable.") }
+            return
+        }
+        launchFileScan(
+            sessionType = "Internal Storage Scan",
+            switchToFilesTab = switchToFilesTab
+        ) {
+            fileScanner.scanAllStorage(
+                roots = roots,
+                settings = _uiState.value.settings,
+                onProgress = { progress -> _uiState.update { it.copy(progress = progress) } }
+            )
+        }
+    }
+
+    /**
+     * Scans any detected mounted SD card / removable volume directly.
+     * Returns false when no removable SD card is directly mounted so UI can open SAF folder picker.
+     */
+    fun scanSdCard(switchToFilesTab: Boolean = true): Boolean {
+        val sdRoots = optimizer.getSdCardRoots()
+        if (sdRoots.isEmpty()) {
+            _uiState.update {
+                it.copy(bannerMessage = "No mounted SD card detected automatically — select your SD card or USB drive in the picker.")
+            }
+            return false
+        }
+        if (!fileScanner.hasDirectStorageAccess()) {
+            _uiState.update {
+                it.copy(bannerMessage = "Enable direct storage access or pick your SD card folder manually.")
+            }
+            return false
+        }
+        launchFileScan(
+            sessionType = "SD Card Scan (${sdRoots.joinToString(", ") { it.first }})",
+            switchToFilesTab = switchToFilesTab
+        ) {
+            fileScanner.scanAllStorage(
+                roots = sdRoots,
+                settings = _uiState.value.settings,
+                onProgress = { progress -> _uiState.update { it.copy(progress = progress) } }
+            )
+        }
+        return true
+    }
+
     fun clearCache() {
         viewModelScope.launch {
             _uiState.update { it.copy(isClearingCache = true) }
-            val result = optimizer.clearAppCache()
+            val hasAccess = fileScanner.hasDirectStorageAccess()
+            val result = optimizer.clearCacheMemory(hasStorageAccess = hasAccess)
             val updatedStats = optimizer.getMemoryStats()
+            val freedText = com.pocketguard.antivirus.ui.components.formatBytes(result.bytesFreed)
             _uiState.update {
                 it.copy(
                     isClearingCache = false,
                     lastCacheCleanup = result,
                     memoryStats = updatedStats,
-                    bannerMessage = "Cleared ${result.filesRemoved} cached file(s) (${result.bytesFreed / 1024} KB freed)."
+                    bannerMessage = when {
+                        result.bytesFreed > 0L -> "Cache cleared: $freedText freed (${result.filesRemoved} file(s))."
+                        !hasAccess -> "Prysm cache cleared. Enable All Files Access to also clean shared thumbnails/temp caches."
+                        else -> "No temporary or thumbnail cache files found. Use Storage Settings for other apps' private caches."
+                    }
+                )
+            }
+        }
+    }
+
+    fun cleanRam() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isCleaningRam = true) }
+            val result = optimizer.cleanRam()
+            val updatedStats = optimizer.getMemoryStats()
+            val reclaimedText = com.pocketguard.antivirus.ui.components.formatBytes(result.reclaimedBytes)
+            _uiState.update {
+                it.copy(
+                    isCleaningRam = false,
+                    lastRamCleanup = result,
+                    memoryStats = updatedStats,
+                    bannerMessage = if (result.reclaimedBytes > 0L) {
+                        "RAM cleaned: $reclaimedText freed (${result.appsStoppedCount} background app(s) signalled)."
+                    } else {
+                        "Sent stop signal to ${result.appsStoppedCount} background app(s). Android keeps some memory cached for fast launch."
+                    }
                 )
             }
         }

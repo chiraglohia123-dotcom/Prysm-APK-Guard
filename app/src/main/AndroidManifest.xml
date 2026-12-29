@@ -30,6 +30,9 @@
     <!-- Keeps scheduled automatic definition updates active after device reboot -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
+    <!-- Allows stopping cached background user apps when the user taps Clean RAM -->
+    <uses-permission android:name="android.permission.KILL_BACKGROUND_PROCESSES" />
+
     <application
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"

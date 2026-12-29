@@ -167,12 +167,19 @@ fun PocketGuardApp(vm: PocketGuardViewModel = viewModel()) {
                         DashboardTab.SHIELD -> ShieldScreen(
                             state = state,
                             onScanAllStorage = { vm.scanAllStorage(true) },
+                            onScanInternalStorage = { vm.scanInternalStorage(true) },
+                            onScanSdCard = {
+                                if (!vm.scanSdCard(true)) {
+                                    pickFolderLauncher.launch(null)
+                                }
+                            },
                             onScanDownloads = { vm.scanDownloads(true) },
                             onPickFile = { pickFileLauncher.launch(arrayOf("*/*")) },
                             onPickFolder = { pickFolderLauncher.launch(null) },
                             onScanApps = { vm.scanInstalledApps(true) },
                             onRunSelfTest = vm::runSelfTest,
                             onClearCache = vm::clearCache,
+                            onCleanRam = vm::cleanRam,
                             onRequestStorageAccess = requestStorageAccess,
                             onCancelScan = vm::cancelScan,
                             onNavigate = vm::selectTab
@@ -181,6 +188,12 @@ fun PocketGuardApp(vm: PocketGuardViewModel = viewModel()) {
                         DashboardTab.FILES -> FilesScreen(
                             state = state,
                             onScanAllStorage = { vm.scanAllStorage(false) },
+                            onScanInternalStorage = { vm.scanInternalStorage(false) },
+                            onScanSdCard = {
+                                if (!vm.scanSdCard(false)) {
+                                    pickFolderLauncher.launch(null)
+                                }
+                            },
                             onScanDownloads = { vm.scanDownloads(false) },
                             onPickFile = { pickFileLauncher.launch(arrayOf("*/*")) },
                             onPickFolder = { pickFolderLauncher.launch(null) },
@@ -201,6 +214,7 @@ fun PocketGuardApp(vm: PocketGuardViewModel = viewModel()) {
                         DashboardTab.TOOLS -> ToolsScreen(
                             state = state,
                             onClearCache = vm::clearCache,
+                            onCleanRam = vm::cleanRam,
                             onRefreshTelemetry = vm::refreshTelemetry,
                             onScanJunk = vm::scanJunkFiles,
                             onDeleteJunk = vm::deleteJunkFile,
@@ -248,29 +262,29 @@ private fun FloatingPrismNavBar(
     onSelectTab: (DashboardTab) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val shape = RoundedCornerShape(28.dp)
+    val shape = RoundedCornerShape(999.dp)
     Surface(
         modifier = modifier
             .fillMaxWidth()
             .border(
                 width = 1.dp,
-                brush = Brush.horizontalGradient(
+                brush = Brush.verticalGradient(
                     listOf(
-                        PgColors.Sky.copy(alpha = 0.35f),
-                        Color.White.copy(alpha = 0.12f),
-                        PgColors.Violet.copy(alpha = 0.35f)
+                        Color.White.copy(alpha = 0.36f),
+                        PgColors.Sky.copy(alpha = 0.18f),
+                        PgColors.Violet.copy(alpha = 0.25f)
                     )
                 ),
                 shape = shape
             ),
         color = PgColors.SurfaceGlass,
         shape = shape,
-        shadowElevation = 20.dp
+        shadowElevation = 24.dp
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 6.dp, vertical = 7.dp),
+                .padding(horizontal = 6.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -291,12 +305,12 @@ private fun FloatingPrismNavBar(
                 }
                 val tint by animateColorAsState(
                     targetValue = if (selected) PgColors.Sky else PgColors.TextMuted,
-                    animationSpec = tween(220),
+                    animationSpec = tween(260),
                     label = "navTint"
                 )
                 val pillBg by animateColorAsState(
-                    targetValue = if (selected) PgColors.Sky.copy(alpha = 0.16f) else Color.Transparent,
-                    animationSpec = tween(220),
+                    targetValue = if (selected) Color.White.copy(alpha = 0.15f) else Color.Transparent,
+                    animationSpec = tween(260),
                     label = "navPill"
                 )
 
@@ -304,7 +318,7 @@ private fun FloatingPrismNavBar(
                     modifier = Modifier
                         .weight(1f)
                         .height(52.dp)
-                        .clip(RoundedCornerShape(20.dp))
+                        .clip(RoundedCornerShape(999.dp))
                         .background(pillBg)
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },

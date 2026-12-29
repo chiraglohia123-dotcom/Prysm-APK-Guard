@@ -1,8 +1,8 @@
 {
-  "versionCode": 5,
-  "versionName": "2.0.0",
-  "apkUrl": "https://raw.githubusercontent.com/chiraglohia123-dotcom/Prysm-APK-Guard/main/updates/Prysm-APK-Guard-2.0.0.apk",
-  "sha256": "fba647611c33d4075dabea2c32e94f8fd713a8b066d7d38676cb6536d000f636",
-  "notes": "Major v2.0.0 release: one-click Scan All Files (Internal + SD Card), Cyber Tools hub (real RAM/storage telemetry, cache cleaner, junk/leftover APK cleaner, offline phishing & UPI/KYC link scanner, device security posture audit), futuristic Cyber-HUD UI, and new holographic orbital prism logo.",
-  "publishedAt": "2026-12-29T17:49:00Z"
+  "versionCode": 6,
+  "versionName": "2.1.0",
+  "apkUrl": "https://raw.githubusercontent.com/chiraglohia123-dotcom/Prysm-APK-Guard/main/updates/Prysm-APK-Guard-2.1.0.apk",
+  "sha256": "5864a1cfae5d1d6d011363fc1cbae02a2b4d54ba5e13dc300ac95dbf921ec494",
+  "notes": "Adds separate Full Scan, Internal Scan, and SD Card Scan buttons (with StorageManager SD detection + folder picker fallback), working shared thumbnail/temp Cache Memory cleaner and dedicated Clean RAM button (KILL_BACKGROUND_PROCESSES), and a complete animated Liquid Flow glass UI redesign.",
+  "publishedAt": "2026-12-29T18:05:00Z"
 }

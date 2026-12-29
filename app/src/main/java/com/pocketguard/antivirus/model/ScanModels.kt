@@ -174,22 +174,35 @@ data class MemoryStats(
     val availableRamBytes: Long = 0L,
     val isLowMemory: Boolean = false,
     val appCacheBytes: Long = 0L,
+    val sharedCacheBytes: Long = 0L,
     val storageVolumes: List<StorageVolumeInfo> = emptyList()
 ) {
+    val totalCleanableCacheBytes: Long get() = appCacheBytes + sharedCacheBytes
     val usedRamBytes: Long get() = (totalRamBytes - availableRamBytes).coerceAtLeast(0L)
     val usedRamFraction: Float get() = if (totalRamBytes > 0L) (usedRamBytes.toFloat() / totalRamBytes).coerceIn(0f, 1f) else 0f
     val totalStorageBytes: Long get() = storageVolumes.sumOf { it.totalBytes }
     val freeStorageBytes: Long get() = storageVolumes.sumOf { it.freeBytes }
     val usedStorageFraction: Float
         get() = if (totalStorageBytes > 0L) ((totalStorageBytes - freeStorageBytes).toFloat() / totalStorageBytes).coerceIn(0f, 1f) else 0f
+    val hasRemovableSd: Boolean get() = storageVolumes.any { it.isRemovable }
 }
 
 data class CacheCleanupResult(
     val bytesFreed: Long,
     val filesRemoved: Int,
-    val ramBeforeBytes: Long,
-    val ramAfterBytes: Long
+    val appBytesFreed: Long,
+    val sharedBytesFreed: Long,
+    val hadStorageAccess: Boolean
 )
+
+data class RamCleanupResult(
+    val appsStoppedCount: Int,
+    val ramBeforeBytes: Long,
+    val ramAfterBytes: Long,
+    val totalRamBytes: Long
+) {
+    val reclaimedBytes: Long get() = (ramAfterBytes - ramBeforeBytes).coerceAtLeast(0L)
+}
 
 data class JunkFileItem(
     val path: String,

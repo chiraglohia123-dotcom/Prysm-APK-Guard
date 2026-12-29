@@ -28,12 +28,15 @@ import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.GppBad
 import androidx.compose.material.icons.rounded.GppMaybe
 import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.Radar
 import androidx.compose.material.icons.rounded.SdStorage
 import androidx.compose.material.icons.rounded.Security
+import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.VerifiedUser
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -65,12 +68,15 @@ import com.pocketguard.antivirus.ui.theme.PgColors
 fun ShieldScreen(
     state: PocketGuardUiState,
     onScanAllStorage: () -> Unit,
+    onScanInternalStorage: () -> Unit,
+    onScanSdCard: () -> Unit,
     onScanDownloads: () -> Unit,
     onPickFile: () -> Unit,
     onPickFolder: () -> Unit,
     onScanApps: () -> Unit,
     onRunSelfTest: () -> Unit,
     onClearCache: () -> Unit,
+    onCleanRam: () -> Unit,
     onRequestStorageAccess: () -> Unit,
     onCancelScan: () -> Unit,
     onNavigate: (DashboardTab) -> Unit
@@ -97,8 +103,8 @@ fun ShieldScreen(
         totalThreats > 0 -> "Open Files or Apps to quarantine or remove threats."
         totalWarnings > 0 -> "Review heuristic warnings or sideloaded installers."
         state.lastScanMillis == null -> {
-            if (sdCount > 0) "Internal + $sdCount SD card detected • Ready for 1-click scan."
-            else "One-click full scan covers internal storage, APKs, and apps."
+            if (sdCount > 0) "Internal + $sdCount SD card detected."
+            else "Internal storage ready. Insert or pick an SD card anytime."
         }
         else -> "Last scan: ${formatTimestamp(state.lastScanMillis)}"
     }
@@ -153,7 +159,7 @@ fun ShieldScreen(
             }
         }
 
-        // Hero Cyber-HUD Radar Scanner Card with reticle corners
+        // Hero Cyber-HUD Radar Scanner Card with 3 SEPARATE Scan Buttons
         item {
             GlassCard(
                 borderColor = statusColor.copy(alpha = 0.50f),
@@ -169,14 +175,14 @@ fun ShieldScreen(
                                 colors = listOf(statusColor.copy(alpha = 0.14f), Color.Transparent)
                             )
                         )
-                        .padding(horizontal = 20.dp, vertical = 22.dp),
+                        .padding(horizontal = 18.dp, vertical = 22.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     PrismOrbGauge(
                         statusColor = statusColor,
                         isScanning = state.progress.isScanning,
                         icon = statusIcon,
-                        modifier = Modifier.size(168.dp)
+                        modifier = Modifier.size(164.dp)
                     )
 
                     Spacer(Modifier.height(10.dp))
@@ -195,13 +201,9 @@ fun ShieldScreen(
                     )
                     Spacer(Modifier.height(18.dp))
 
-                    // One-click Scan ALL Files (Internal + SD)
+                    // 1. Dedicated Full Scan button (Internal + SD Card)
                     GradientActionButton(
-                        text = if (state.hasDirectStorageAccess) {
-                            if (sdCount > 0) "Scan All Files (Internal + SD)" else "Scan All Storage Files"
-                        } else {
-                            "Enable Full Internal + SD Scan"
-                        },
+                        text = if (state.hasDirectStorageAccess) "Full Scan (Internal + SD)" else "Enable Full Scan Access",
                         icon = Icons.Rounded.Radar,
                         enabled = !state.progress.isScanning,
                         brush = if (totalThreats > 0) {
@@ -211,6 +213,41 @@ fun ShieldScreen(
                         },
                         onClick = if (state.hasDirectStorageAccess) onScanAllStorage else onRequestStorageAccess
                     )
+
+                    Spacer(Modifier.height(10.dp))
+
+                    // 2. Separate Internal Scan + 3. Separate SD Card Scan buttons
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = if (state.hasDirectStorageAccess) onScanInternalStorage else onRequestStorageAccess,
+                            enabled = !state.progress.isScanning,
+                            border = BorderStroke(1.dp, PgColors.Emerald.copy(alpha = 0.55f)),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(46.dp)
+                        ) {
+                            Icon(Icons.Rounded.PhoneAndroid, contentDescription = null, tint = PgColors.Emerald, modifier = Modifier.size(17.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Internal Scan", color = PgColors.Emerald, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1)
+                        }
+                        OutlinedButton(
+                            onClick = onScanSdCard,
+                            enabled = !state.progress.isScanning,
+                            border = BorderStroke(1.dp, PgColors.Violet.copy(alpha = 0.65f)),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(46.dp)
+                        ) {
+                            Icon(Icons.Rounded.SdStorage, contentDescription = null, tint = PgColors.Violet, modifier = Modifier.size(17.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("SD Card Scan", color = PgColors.Violet, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1)
+                        }
+                    }
 
                     Spacer(Modifier.height(14.dp))
                     Row(
@@ -237,7 +274,7 @@ fun ShieldScreen(
             }
         }
 
-        // Live Telemetry Strip (RAM / Storage / Cache + 1-tap Clear Cache)
+        // Live Telemetry Strip with SEPARATE Clear Cache + Clean RAM buttons
         item {
             GlassCard(
                 borderColor = PgColors.Violet.copy(alpha = 0.35f),
@@ -252,7 +289,7 @@ fun ShieldScreen(
                         MiniTelemetryGauge(
                             fraction = mem.usedRamFraction,
                             valueText = "${(mem.usedRamFraction * 100).toInt()}%",
-                            label = "RAM",
+                            label = "RAM Used",
                             accent = if (mem.usedRamFraction > 0.85f) PgColors.Coral else PgColors.Violet,
                             sizeDp = 64.dp
                         )
@@ -265,32 +302,44 @@ fun ShieldScreen(
                         )
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(
-                                text = formatBytes(mem.appCacheBytes),
+                                text = formatBytes(mem.totalCleanableCacheBytes),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = PgColors.Sky
                             )
                             Text(
-                                text = "APP CACHE",
+                                text = "CLEANABLE",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = PgColors.TextSecondary
                             )
-                            Spacer(Modifier.height(6.dp))
-                            OutlinedButton(
-                                onClick = onClearCache,
-                                enabled = !state.isClearingCache,
-                                border = BorderStroke(1.dp, PgColors.Sky.copy(alpha = 0.6f)),
-                                shape = RoundedCornerShape(999.dp),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp)
-                            ) {
-                                Icon(Icons.Rounded.CleaningServices, contentDescription = null, tint = PgColors.Sky, modifier = Modifier.size(14.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text(
-                                    text = if (state.isClearingCache) "..." else "Clean",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = PgColors.Sky
-                                )
-                            }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Button(
+                            onClick = onClearCache,
+                            enabled = !state.isClearingCache,
+                            colors = ButtonDefaults.buttonColors(containerColor = PgColors.Sky, contentColor = Color(0xFF021D29)),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(Icons.Rounded.CleaningServices, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(if (state.isClearingCache) "Cleaning..." else "Clear Cache", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        }
+                        Button(
+                            onClick = onCleanRam,
+                            enabled = !state.isCleaningRam,
+                            colors = ButtonDefaults.buttonColors(containerColor = PgColors.Violet, contentColor = Color.White),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(Icons.Rounded.Speed, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(if (state.isCleaningRam) "Freeing..." else "Clean RAM", fontWeight = FontWeight.Bold, fontSize = 12.sp)
                         }
                     }
                 }
@@ -342,11 +391,7 @@ fun ShieldScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Rounded.Sync, contentDescription = null, tint = PgColors.Emerald, modifier = Modifier.size(13.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text(
-                            text = "Auto-defs ON",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = PgColors.Emerald
-                        )
+                        Text("Auto-defs ON", style = MaterialTheme.typography.labelSmall, color = PgColors.Emerald)
                     }
                 }
             }
@@ -398,7 +443,7 @@ fun ShieldScreen(
                     QuickActionCard(
                         icon = Icons.Rounded.Security,
                         title = "Tools & Link",
-                        subtitle = "Audit, cache, URL",
+                        subtitle = "Audit, junk, URL",
                         gradient = listOf(PgColors.Sky, PgColors.Violet),
                         enabled = true,
                         modifier = Modifier.weight(1f),
@@ -419,25 +464,13 @@ fun ShieldScreen(
 
         if (!state.hasDirectStorageAccess) {
             item {
-                GlassCard(
-                    borderColor = PgColors.Sky.copy(alpha = 0.45f),
-                    cornerRadius = 18.dp
-                ) {
+                GlassCard(borderColor = PgColors.Sky.copy(alpha = 0.45f), cornerRadius = 18.dp) {
                     Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Rounded.SdStorage, contentDescription = null, tint = PgColors.Sky, modifier = Modifier.size(22.dp))
                         Spacer(Modifier.width(10.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Grant All Files Access",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = PgColors.TextPrimary
-                            )
-                            Text(
-                                text = "Required for one-click Internal + SD Card scans & Quarantine moves.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = PgColors.TextSecondary
-                            )
+                            Text("Grant All Files Access", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = PgColors.TextPrimary)
+                            Text("Unlocks Full, Internal, SD Card scans & shared cache cleanup.", style = MaterialTheme.typography.bodySmall, color = PgColors.TextSecondary)
                         }
                         Spacer(Modifier.width(8.dp))
                         OutlinedButton(
@@ -455,23 +488,13 @@ fun ShieldScreen(
         item {
             GlassCard(cornerRadius = 18.dp) {
                 Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.Top) {
-                    Icon(
-                        imageVector = Icons.Rounded.Info,
-                        contentDescription = null,
-                        tint = PgColors.Sky,
-                        modifier = Modifier.size(18.dp)
-                    )
+                    Icon(Icons.Rounded.Info, contentDescription = null, tint = PgColors.Sky, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(10.dp))
                     Column {
-                        Text(
-                            text = "On-Device Privacy & Android Sandbox",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = PgColors.TextPrimary
-                        )
+                        Text("On-Device Privacy & Android Sandbox", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = PgColors.TextPrimary)
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            text = "All scans run 100% locally — no files leave your phone. Android isolates private app caches/data, so Clear Cache cleans Prysm's cache and links to System Storage Settings for other apps. Defs v${state.signatureVersion}.",
+                            text = "All scans run locally. Clear Cache cleans Prysm + shared thumbnail/temp files; Clean RAM stops cached background user apps. Defs v${state.signatureVersion}.",
                             style = MaterialTheme.typography.bodySmall,
                             color = PgColors.TextSecondary
                         )
@@ -485,35 +508,14 @@ fun ShieldScreen(
 @Composable
 private fun HeroMetaChip(label: String, value: String) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            text = value,
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.Bold,
-            color = PgColors.TextPrimary
-        )
-        Text(
-            text = label,
-            fontSize = 9.5.sp,
-            fontWeight = FontWeight.Bold,
-            color = PgColors.TextMuted,
-            letterSpacing = 0.8.sp
-        )
+        Text(value, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = PgColors.TextPrimary)
+        Text(label, fontSize = 9.5.sp, fontWeight = FontWeight.Bold, color = PgColors.TextMuted, letterSpacing = 0.8.sp)
     }
 }
 
 @Composable
-private fun MetricTile(
-    label: String,
-    value: String,
-    accent: Color,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
-    GlassCard(
-        modifier = modifier.clickable(onClick = onClick),
-        borderColor = accent.copy(alpha = 0.28f),
-        cornerRadius = 18.dp
-    ) {
+private fun MetricTile(label: String, value: String, accent: Color, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    GlassCard(modifier = modifier.clickable(onClick = onClick), borderColor = accent.copy(alpha = 0.28f), cornerRadius = 18.dp) {
         Column(modifier = Modifier.padding(vertical = 13.dp, horizontal = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(modifier = Modifier.size(6.dp).background(accent, CircleShape))
@@ -536,10 +538,7 @@ private fun QuickActionCard(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
-    GlassCard(
-        modifier = modifier.clickable(enabled = enabled, onClick = onClick),
-        cornerRadius = 18.dp
-    ) {
+    GlassCard(modifier = modifier.clickable(enabled = enabled, onClick = onClick), cornerRadius = 18.dp) {
         Column(modifier = Modifier.padding(14.dp)) {
             Box(
                 modifier = Modifier
@@ -550,26 +549,12 @@ private fun QuickActionCard(
                     ),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    icon,
-                    contentDescription = null,
-                    tint = if (enabled) Color(0xFF03111E) else PgColors.TextMuted,
-                    modifier = Modifier.size(21.dp)
-                )
+                Icon(icon, contentDescription = null, tint = if (enabled) Color(0xFF03111E) else PgColors.TextMuted, modifier = Modifier.size(21.dp))
             }
             Spacer(Modifier.height(10.dp))
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-                color = if (enabled) PgColors.TextPrimary else PgColors.TextMuted
-            )
+            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = if (enabled) PgColors.TextPrimary else PgColors.TextMuted)
             Spacer(Modifier.height(2.dp))
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = PgColors.TextSecondary
-            )
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = PgColors.TextSecondary)
         }
     }
 }

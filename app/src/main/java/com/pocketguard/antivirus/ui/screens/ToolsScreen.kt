@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -29,6 +28,7 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.SdStorage
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -70,6 +70,7 @@ import com.pocketguard.antivirus.ui.theme.PgColors
 fun ToolsScreen(
     state: PocketGuardUiState,
     onClearCache: () -> Unit,
+    onCleanRam: () -> Unit,
     onRefreshTelemetry: () -> Unit,
     onScanJunk: () -> Unit,
     onDeleteJunk: (JunkFileItem) -> Unit,
@@ -99,7 +100,7 @@ fun ToolsScreen(
                         color = PgColors.TextPrimary
                     )
                     Text(
-                        text = "Cache & memory cleaner, SD/Internal volumes, security audit, and link scanner.",
+                        text = "Separate Cache Memory & RAM cleaners, SD/Internal volumes, security audit, and link scanner.",
                         style = MaterialTheme.typography.bodySmall,
                         color = PgColors.TextSecondary
                     )
@@ -110,7 +111,7 @@ fun ToolsScreen(
             }
         }
 
-        // 1. RAM + Storage + Cache HUD
+        // 1. RAM + Storage + Separate Cache & RAM Buttons
         item {
             GlassCard(
                 borderColor = PgColors.Sky.copy(alpha = 0.45f),
@@ -128,7 +129,7 @@ fun ToolsScreen(
                             Icon(Icons.Rounded.Memory, contentDescription = null, tint = PgColors.Sky, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
                             Text(
-                                text = "System Telemetry & Cache",
+                                text = "System Telemetry & Cleaner",
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = PgColors.TextPrimary
@@ -225,36 +226,74 @@ fun ToolsScreen(
                         }
                     }
 
+                    // Real breakdown stats
+                    Surface(
+                        color = PgColors.BackgroundAlt,
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, PgColors.Border)
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("Free RAM", style = MaterialTheme.typography.bodySmall, color = PgColors.TextSecondary)
+                                Text(
+                                    "${formatBytes(mem.availableRamBytes)} / ${formatBytes(mem.totalRamBytes)}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = PgColors.Violet
+                                )
+                            }
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("Cleanable Cache (App + Shared)", style = MaterialTheme.typography.bodySmall, color = PgColors.TextSecondary)
+                                Text(
+                                    formatBytes(mem.totalCleanableCacheBytes),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = PgColors.Emerald
+                                )
+                            }
+                        }
+                    }
+
+                    // Separate buttons: Clear Cache Memory + Clean RAM
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Text(
-                            text = "Free RAM: ${formatBytes(mem.availableRamBytes)} / ${formatBytes(mem.totalRamBytes)}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = PgColors.TextSecondary
+                        GradientActionButton(
+                            text = if (state.isClearingCache) "Cleaning..." else "Clear Cache",
+                            icon = Icons.Rounded.CleaningServices,
+                            enabled = !state.isClearingCache,
+                            brush = PgColors.PrismGradient,
+                            modifier = Modifier.weight(1f),
+                            onClick = onClearCache
                         )
-                        Text(
-                            text = "App cache: ${formatBytes(mem.appCacheBytes)}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = PgColors.Emerald,
-                            fontWeight = FontWeight.SemiBold
+                        GradientActionButton(
+                            text = if (state.isCleaningRam) "Freeing..." else "Clean RAM",
+                            icon = Icons.Rounded.Speed,
+                            enabled = !state.isCleaningRam,
+                            brush = Brush.linearGradient(listOf(PgColors.Violet, PgColors.Sky)),
+                            modifier = Modifier.weight(1f),
+                            onClick = onCleanRam
                         )
                     }
 
-                    GradientActionButton(
-                        text = if (state.isClearingCache) "Clearing Cache..." else "Clear Cache & Refresh Memory",
-                        icon = Icons.Rounded.CleaningServices,
-                        enabled = !state.isClearingCache,
-                        brush = Brush.linearGradient(listOf(PgColors.Sky, PgColors.Violet)),
-                        onClick = onClearCache
-                    )
-
                     state.lastCacheCleanup?.let { res ->
                         Text(
-                            text = "Cleared ${formatBytes(res.bytesFreed)} (${res.filesRemoved} cached file(s)). Note: Android restricts clearing other apps' private caches to System Storage Settings.",
+                            text = "Cache: Freed ${formatBytes(res.bytesFreed)} (${res.filesRemoved} files • App ${formatBytes(res.appBytesFreed)} + Shared ${formatBytes(res.sharedBytesFreed)})." +
+                                if (!res.hadStorageAccess) " Grant All Files Access to also clean shared thumbnails/temp files." else "",
                             style = MaterialTheme.typography.labelSmall,
                             color = PgColors.Emerald
+                        )
+                    }
+
+                    state.lastRamCleanup?.let { res ->
+                        Text(
+                            text = "RAM: Signalled ${res.appsStoppedCount} cached background app(s) • Free RAM: ${formatBytes(res.ramBeforeBytes)} → ${formatBytes(res.ramAfterBytes)} (+${formatBytes(res.reclaimedBytes)}).",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = PgColors.Sky
                         )
                     }
 
@@ -269,7 +308,7 @@ fun ToolsScreen(
                     ) {
                         Icon(Icons.Rounded.Settings, contentDescription = null, tint = PgColors.TextPrimary, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Open Android Storage Settings (All Apps Cache)", color = PgColors.TextPrimary)
+                        Text("Open Android Storage Settings (Private App Caches)", color = PgColors.TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
@@ -295,7 +334,7 @@ fun ToolsScreen(
                                 color = PgColors.TextPrimary
                             )
                             Text(
-                                text = "Finds stale .apk installers, .tmp/.part files, and large ≥50 MB downloads.",
+                                text = "Finds downloaded .apk installers, .tmp/.part files, and large ≥50 MB downloads.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = PgColors.TextSecondary
                             )
