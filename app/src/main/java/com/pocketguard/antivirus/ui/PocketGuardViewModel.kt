@@ -8,15 +8,23 @@ import com.pocketguard.antivirus.BuildConfig
 import com.pocketguard.antivirus.data.QuarantineManager
 import com.pocketguard.antivirus.data.ScanRepository
 import com.pocketguard.antivirus.model.AppRiskResult
+import com.pocketguard.antivirus.model.CacheCleanupResult
 import com.pocketguard.antivirus.model.DashboardTab
+import com.pocketguard.antivirus.model.DeviceSecurityReport
 import com.pocketguard.antivirus.model.FileScanResult
+import com.pocketguard.antivirus.model.JunkFileItem
+import com.pocketguard.antivirus.model.MemoryStats
 import com.pocketguard.antivirus.model.QuarantineItem
 import com.pocketguard.antivirus.model.ScanProgress
 import com.pocketguard.antivirus.model.ScanSession
 import com.pocketguard.antivirus.model.ScannerSettings
+import com.pocketguard.antivirus.model.UrlScanResult
 import com.pocketguard.antivirus.scanner.AppScanner
+import com.pocketguard.antivirus.scanner.DeviceSecurityAuditor
 import com.pocketguard.antivirus.scanner.FileScanner
+import com.pocketguard.antivirus.scanner.PhishingChecker
 import com.pocketguard.antivirus.scanner.SignatureDatabase
+import com.pocketguard.antivirus.scanner.SystemOptimizer
 import com.pocketguard.antivirus.updater.AppReleaseManifest
 import com.pocketguard.antivirus.updater.AppUpdateState
 import com.pocketguard.antivirus.updater.DefinitionSyncScheduler
@@ -51,6 +59,13 @@ data class PocketGuardUiState(
     val signatureVersion: String = "",
     val signatureCount: Int = 0,
     val hasDirectStorageAccess: Boolean = false,
+    val memoryStats: MemoryStats = MemoryStats(),
+    val isClearingCache: Boolean = false,
+    val lastCacheCleanup: CacheCleanupResult? = null,
+    val junkFiles: List<JunkFileItem> = emptyList(),
+    val isScanningJunk: Boolean = false,
+    val securityReport: DeviceSecurityReport? = null,
+    val urlScanResult: UrlScanResult? = null,
     val selectedFileResult: FileScanResult? = null,
     val selectedAppResult: AppRiskResult? = null,
     val bannerMessage: String? = null
@@ -70,6 +85,8 @@ class PocketGuardViewModel(application: Application) : AndroidViewModel(applicat
     private val quarantineManager = QuarantineManager(application.filesDir)
     private val repository = ScanRepository(application.filesDir)
     private val onlineUpdater = OnlineUpdater(application)
+    private val optimizer = SystemOptimizer(application)
+    private val securityAuditor = DeviceSecurityAuditor(application)
 
     private var currentScanJob: Job? = null
 
@@ -81,7 +98,8 @@ class PocketGuardViewModel(application: Application) : AndroidViewModel(applicat
             updateConfig = repository.loadUpdateConfig(BuildConfig.DEFAULT_UPDATE_REPO),
             signatureVersion = signatures.version,
             signatureCount = signatures.totalSignatures,
-            hasDirectStorageAccess = fileScanner.hasDirectStorageAccess()
+            hasDirectStorageAccess = fileScanner.hasDirectStorageAccess(),
+            memoryStats = optimizer.getMemoryStats()
         )
     )
     val uiState: StateFlow<PocketGuardUiState> = _uiState.asStateFlow()
@@ -90,6 +108,7 @@ class PocketGuardViewModel(application: Application) : AndroidViewModel(applicat
         val initialConfig = _uiState.value.updateConfig
         DefinitionSyncScheduler.schedule(application, initialConfig)
         maybeAutoUpdateDefinitions(initialConfig)
+        runDeviceSecurityAudit()
     }
 
     fun selectTab(tab: DashboardTab) {
@@ -319,6 +338,91 @@ class PocketGuardViewModel(application: Application) : AndroidViewModel(applicat
                 bannerMessage = "Scan cancelled."
             )
         }
+    }
+
+    fun refreshTelemetry() {
+        _uiState.update {
+            it.copy(
+                hasDirectStorageAccess = fileScanner.hasDirectStorageAccess(),
+                memoryStats = optimizer.getMemoryStats()
+            )
+        }
+    }
+
+    fun scanAllStorage(switchToFilesTab: Boolean = true) {
+        if (!fileScanner.hasDirectStorageAccess()) {
+            _uiState.update {
+                it.copy(bannerMessage = "Enable direct storage access for one-click Internal + SD Card scanning.")
+            }
+            return
+        }
+        val roots = optimizer.discoverStorageRoots()
+        if (roots.isEmpty()) {
+            _uiState.update { it.copy(bannerMessage = "No readable storage volumes found.") }
+            return
+        }
+        launchFileScan(
+            sessionType = "Full Scan (${roots.joinToString(" + ") { it.first }})",
+            switchToFilesTab = switchToFilesTab
+        ) {
+            fileScanner.scanAllStorage(
+                roots = roots,
+                settings = _uiState.value.settings,
+                onProgress = { progress -> _uiState.update { it.copy(progress = progress) } }
+            )
+        }
+    }
+
+    fun clearCache() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isClearingCache = true) }
+            val result = optimizer.clearAppCache()
+            val updatedStats = optimizer.getMemoryStats()
+            _uiState.update {
+                it.copy(
+                    isClearingCache = false,
+                    lastCacheCleanup = result,
+                    memoryStats = updatedStats,
+                    bannerMessage = "Cleared ${result.filesRemoved} cached file(s) (${result.bytesFreed / 1024} KB freed)."
+                )
+            }
+        }
+    }
+
+    fun scanJunkFiles() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isScanningJunk = true) }
+            val found = optimizer.findJunkFiles()
+            _uiState.update {
+                it.copy(
+                    isScanningJunk = false,
+                    junkFiles = found,
+                    bannerMessage = if (found.isEmpty()) "No leftover APKs or junk files found." else "Found ${found.size} cleanable item(s)."
+                )
+            }
+        }
+    }
+
+    fun deleteJunkFile(item: JunkFileItem) {
+        val deleted = optimizer.deleteJunkFile(item.path)
+        _uiState.update { state ->
+            state.copy(
+                junkFiles = if (deleted) state.junkFiles.filterNot { it.path == item.path } else state.junkFiles,
+                memoryStats = optimizer.getMemoryStats(),
+                bannerMessage = if (deleted) "Deleted '${item.name}'." else "Could not delete '${item.name}'."
+            )
+        }
+    }
+
+    fun runDeviceSecurityAudit() {
+        val report = securityAuditor.runAudit(fileScanner.hasDirectStorageAccess())
+        _uiState.update { it.copy(securityReport = report) }
+    }
+
+    fun checkUrl(rawUrl: String) {
+        if (rawUrl.isBlank()) return
+        val result = PhishingChecker.analyze(rawUrl)
+        _uiState.update { it.copy(urlScanResult = result) }
     }
 
     fun scanDownloads(switchToFilesTab: Boolean = true) {

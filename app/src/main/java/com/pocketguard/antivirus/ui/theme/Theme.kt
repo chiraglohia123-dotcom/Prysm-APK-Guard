@@ -13,35 +13,35 @@ import androidx.compose.ui.unit.sp
 import com.pocketguard.antivirus.model.Severity
 
 object PgColors {
-    // Obsidian Midnight depth hierarchy
-    val Background = Color(0xFF060913)
-    val BackgroundAlt = Color(0xFF0A1122)
-    val Surface = Color(0xFF0F172A)
-    val SurfaceElevated = Color(0xFF162038)
-    val SurfaceGlass = Color(0xCC111A30)
-    val Border = Color(0xFF233252)
-    val BorderHighlight = Color(0x28FFFFFF)
+    // Void-Obsidian futuristic depth hierarchy
+    val Background = Color(0xFF03060D)
+    val BackgroundAlt = Color(0xFF070D1B)
+    val Surface = Color(0xFF0B1222)
+    val SurfaceElevated = Color(0xFF111B33)
+    val SurfaceGlass = Color(0xD80A1224)
+    val Border = Color(0xFF1D2D4E)
+    val BorderHighlight = Color(0x3200F0FF)
 
     val TextPrimary = Color(0xFFF8FAFC)
-    val TextSecondary = Color(0xFFA3B3CA)
-    val TextMuted = Color(0xFF6B7D99)
+    val TextSecondary = Color(0xFFA0B4D0)
+    val TextMuted = Color(0xFF647899)
 
-    // Luminous Prism accent system
-    val Emerald = Color(0xFF00E5B0)
-    val EmeraldSoft = Color(0xFF062925)
-    val Sky = Color(0xFF38BDF8)
-    val SkySoft = Color(0xFF0B253B)
-    val Violet = Color(0xFF8B5CF6)
-    val VioletSoft = Color(0xFF1F163B)
-    val Amber = Color(0xFFFBBF24)
-    val AmberSoft = Color(0xFF332609)
-    val Coral = Color(0xFFFF4D6D)
-    val CoralSoft = Color(0xFF38111D)
-    val Crimson = Color(0xFFF43F5E)
+    // Holographic Neon Prism accent system
+    val Emerald = Color(0xFF00F5A8)
+    val EmeraldSoft = Color(0xFF052A22)
+    val Sky = Color(0xFF00F0FF)
+    val SkySoft = Color(0xFF062738)
+    val Violet = Color(0xFFA855F7)
+    val VioletSoft = Color(0xFF21123B)
+    val Amber = Color(0xFFFFB800)
+    val AmberSoft = Color(0xFF332506)
+    val Coral = Color(0xFFFF3366)
+    val CoralSoft = Color(0xFF3A0E1E)
+    val Crimson = Color(0xFFFF1744)
 
     val PrismGradient = Brush.linearGradient(listOf(Emerald, Sky))
     val PrismTriGradient = Brush.linearGradient(listOf(Emerald, Sky, Violet))
-    val CardSheen = Brush.verticalGradient(listOf(Color(0xFF16223C), Color(0xFF0D1527)))
+    val CardSheen = Brush.verticalGradient(listOf(Color(0xE8101B33), Color(0xE8080F1E)))
 
     fun forSeverity(severity: Severity): Color = when (severity) {
         Severity.CLEAN -> Emerald
@@ -72,56 +72,56 @@ private val PrysmTypography = Typography(
         fontWeight = FontWeight.Bold,
         fontSize = 21.sp,
         lineHeight = 27.sp,
-        letterSpacing = (-0.3).sp
+        letterSpacing = (-0.25).sp
     ),
     titleMedium = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Bold,
-        fontSize = 16.sp,
-        lineHeight = 22.sp,
-        letterSpacing = (-0.15).sp
+        fontSize = 15.5.sp,
+        lineHeight = 21.sp,
+        letterSpacing = 0.05.sp
     ),
     titleSmall = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.SemiBold,
         fontSize = 14.sp,
-        lineHeight = 20.sp
+        lineHeight = 19.sp
     ),
     bodyMedium = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Normal,
-        fontSize = 14.sp,
-        lineHeight = 20.sp
+        fontSize = 13.5.sp,
+        lineHeight = 19.sp
     ),
     bodySmall = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Normal,
-        fontSize = 12.5.sp,
-        lineHeight = 18.sp
+        fontSize = 12.sp,
+        lineHeight = 17.sp
     ),
     labelLarge = TextStyle(
         fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.SemiBold,
+        fontWeight = FontWeight.Bold,
         fontSize = 13.sp,
         lineHeight = 18.sp,
-        letterSpacing = 0.1.sp
+        letterSpacing = 0.2.sp
     ),
     labelSmall = TextStyle(
         fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 10.5.sp,
-        lineHeight = 14.sp,
-        letterSpacing = 0.6.sp
+        fontWeight = FontWeight.Bold,
+        fontSize = 10.sp,
+        lineHeight = 13.sp,
+        letterSpacing = 0.75.sp
     )
 )
 
 private val PocketGuardDarkScheme = darkColorScheme(
     primary = PgColors.Emerald,
-    onPrimary = Color(0xFF02211A),
+    onPrimary = Color(0xFF012219),
     primaryContainer = PgColors.EmeraldSoft,
     onPrimaryContainer = PgColors.Emerald,
     secondary = PgColors.Sky,
-    onSecondary = Color(0xFF042031),
+    onSecondary = Color(0xFF021E2A),
     secondaryContainer = PgColors.SkySoft,
     onSecondaryContainer = PgColors.Sky,
     tertiary = PgColors.Violet,

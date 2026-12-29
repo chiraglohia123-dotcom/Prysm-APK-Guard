@@ -86,6 +86,7 @@ private enum class FileFilter(val label: String) {
 @Composable
 fun FilesScreen(
     state: PocketGuardUiState,
+    onScanAllStorage: () -> Unit,
     onScanDownloads: () -> Unit,
     onPickFile: () -> Unit,
     onPickFolder: () -> Unit,
@@ -113,16 +114,27 @@ fun FilesScreen(
         item {
             Column {
                 Text(
-                    text = "File & Download Scanner",
+                    text = "File & Storage Scanner",
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
                     color = PgColors.TextPrimary
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "Signature hash matching, magic-byte spoofing checks, script heuristics, entropy, and safe APK/ZIP inspection.",
+                    text = "One-click Internal + SD scan, SHA-256 signatures, magic-byte spoofing, script heuristics, entropy, and APK inspection.",
                     style = MaterialTheme.typography.bodySmall,
                     color = PgColors.TextSecondary
+                )
+            }
+        }
+
+        if (state.hasDirectStorageAccess) {
+            item {
+                com.pocketguard.antivirus.ui.components.GradientActionButton(
+                    text = "Scan All Files (Internal + SD Card)",
+                    icon = Icons.Rounded.Download,
+                    enabled = !state.progress.isScanning,
+                    onClick = onScanAllStorage
                 )
             }
         }

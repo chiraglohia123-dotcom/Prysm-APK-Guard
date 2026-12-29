@@ -39,6 +39,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -64,9 +65,11 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pocketguard.antivirus.model.DashboardTab
 import com.pocketguard.antivirus.ui.PocketGuardViewModel
 import com.pocketguard.antivirus.ui.components.BannerAlert
+import com.pocketguard.antivirus.ui.components.FuturisticBackdrop
 import com.pocketguard.antivirus.ui.screens.AppsScreen
 import com.pocketguard.antivirus.ui.screens.FilesScreen
 import com.pocketguard.antivirus.ui.screens.ShieldScreen
+import com.pocketguard.antivirus.ui.screens.ToolsScreen
 import com.pocketguard.antivirus.ui.screens.VaultScreen
 import com.pocketguard.antivirus.ui.theme.PgColors
 import com.pocketguard.antivirus.ui.theme.PocketGuardTheme
@@ -94,6 +97,7 @@ fun PocketGuardApp(vm: PocketGuardViewModel = viewModel()) {
             if (event == Lifecycle.Event.ON_RESUME) {
                 vm.refreshPermissions()
                 vm.refreshAutoSyncState()
+                vm.refreshTelemetry()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -116,6 +120,7 @@ fun PocketGuardApp(vm: PocketGuardViewModel = viewModel()) {
         contract = ActivityResultContracts.RequestPermission()
     ) {
         vm.refreshPermissions()
+        vm.refreshTelemetry()
     }
 
     val requestStorageAccess: () -> Unit = {
@@ -131,15 +136,7 @@ fun PocketGuardApp(vm: PocketGuardViewModel = viewModel()) {
         }
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(Color(0xFF0A1224), PgColors.Background, PgColors.Background)
-                )
-            )
-    ) {
+    FuturisticBackdrop {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -162,18 +159,20 @@ fun PocketGuardApp(vm: PocketGuardViewModel = viewModel()) {
                 AnimatedContent(
                     targetState = state.activeTab,
                     transitionSpec = {
-                        fadeIn(tween(220)) togetherWith fadeOut(tween(180))
+                        fadeIn(tween(210)) togetherWith fadeOut(tween(170))
                     },
                     label = "tabContent"
                 ) { tab ->
                     when (tab) {
                         DashboardTab.SHIELD -> ShieldScreen(
                             state = state,
+                            onScanAllStorage = { vm.scanAllStorage(true) },
                             onScanDownloads = { vm.scanDownloads(true) },
                             onPickFile = { pickFileLauncher.launch(arrayOf("*/*")) },
                             onPickFolder = { pickFolderLauncher.launch(null) },
                             onScanApps = { vm.scanInstalledApps(true) },
                             onRunSelfTest = vm::runSelfTest,
+                            onClearCache = vm::clearCache,
                             onRequestStorageAccess = requestStorageAccess,
                             onCancelScan = vm::cancelScan,
                             onNavigate = vm::selectTab
@@ -181,6 +180,7 @@ fun PocketGuardApp(vm: PocketGuardViewModel = viewModel()) {
 
                         DashboardTab.FILES -> FilesScreen(
                             state = state,
+                            onScanAllStorage = { vm.scanAllStorage(false) },
                             onScanDownloads = { vm.scanDownloads(false) },
                             onPickFile = { pickFileLauncher.launch(arrayOf("*/*")) },
                             onPickFolder = { pickFolderLauncher.launch(null) },
@@ -196,6 +196,16 @@ fun PocketGuardApp(vm: PocketGuardViewModel = viewModel()) {
                             onScanApps = { vm.scanInstalledApps(false) },
                             onCancelScan = vm::cancelScan,
                             onSelectApp = vm::selectAppDetail
+                        )
+
+                        DashboardTab.TOOLS -> ToolsScreen(
+                            state = state,
+                            onClearCache = vm::clearCache,
+                            onRefreshTelemetry = vm::refreshTelemetry,
+                            onScanJunk = vm::scanJunkFiles,
+                            onDeleteJunk = vm::deleteJunkFile,
+                            onRunSecurityAudit = vm::runDeviceSecurityAudit,
+                            onScanUrl = vm::checkUrl
                         )
 
                         DashboardTab.VAULT -> VaultScreen(
@@ -215,7 +225,6 @@ fun PocketGuardApp(vm: PocketGuardViewModel = viewModel()) {
             }
         }
 
-        // Sleek floating glassmorphic pill navigation bar
         FloatingPrismNavBar(
             activeTab = state.activeTab,
             fileThreatCount = state.activeFileThreats,
@@ -225,7 +234,7 @@ fun PocketGuardApp(vm: PocketGuardViewModel = viewModel()) {
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 12.dp)
+                .padding(horizontal = 12.dp, vertical = 12.dp)
         )
     }
 }
@@ -245,19 +254,23 @@ private fun FloatingPrismNavBar(
             .fillMaxWidth()
             .border(
                 width = 1.dp,
-                brush = Brush.verticalGradient(
-                    listOf(Color.White.copy(alpha = 0.14f), PgColors.Border.copy(alpha = 0.6f))
+                brush = Brush.horizontalGradient(
+                    listOf(
+                        PgColors.Sky.copy(alpha = 0.35f),
+                        Color.White.copy(alpha = 0.12f),
+                        PgColors.Violet.copy(alpha = 0.35f)
+                    )
                 ),
                 shape = shape
             ),
         color = PgColors.SurfaceGlass,
         shape = shape,
-        shadowElevation = 18.dp
+        shadowElevation = 20.dp
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 8.dp),
+                .padding(horizontal = 6.dp, vertical = 7.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -267,6 +280,7 @@ private fun FloatingPrismNavBar(
                     DashboardTab.SHIELD -> Icons.Rounded.Shield
                     DashboardTab.FILES -> Icons.Rounded.Folder
                     DashboardTab.APPS -> Icons.Rounded.Apps
+                    DashboardTab.TOOLS -> Icons.Rounded.Memory
                     DashboardTab.VAULT -> Icons.Rounded.Lock
                 }
                 val dotColor = when (tab) {
@@ -276,12 +290,12 @@ private fun FloatingPrismNavBar(
                     else -> null
                 }
                 val tint by animateColorAsState(
-                    targetValue = if (selected) PgColors.Emerald else PgColors.TextMuted,
+                    targetValue = if (selected) PgColors.Sky else PgColors.TextMuted,
                     animationSpec = tween(220),
                     label = "navTint"
                 )
                 val pillBg by animateColorAsState(
-                    targetValue = if (selected) PgColors.Emerald.copy(alpha = 0.16f) else Color.Transparent,
+                    targetValue = if (selected) PgColors.Sky.copy(alpha = 0.16f) else Color.Transparent,
                     animationSpec = tween(220),
                     label = "navPill"
                 )
@@ -289,7 +303,7 @@ private fun FloatingPrismNavBar(
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .height(54.dp)
+                        .height(52.dp)
                         .clip(RoundedCornerShape(20.dp))
                         .background(pillBg)
                         .clickable(
@@ -305,7 +319,7 @@ private fun FloatingPrismNavBar(
                                 imageVector = icon,
                                 contentDescription = tab.label,
                                 tint = tint,
-                                modifier = Modifier.size(22.dp)
+                                modifier = Modifier.size(21.dp)
                             )
                             if (dotColor != null) {
                                 Box(

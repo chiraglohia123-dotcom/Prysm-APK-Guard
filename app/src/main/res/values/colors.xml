@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="pg_bg_dark">#080E1C</color>
-    <color name="pg_emerald">#00E5B0</color>
-    <color name="pg_emerald_dark">#062925</color>
+    <color name="pg_bg_dark">#03060D</color>
+    <color name="pg_emerald">#00F5A8</color>
+    <color name="pg_emerald_dark">#04261E</color>
 </resources>

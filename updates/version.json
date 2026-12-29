@@ -1,8 +1,8 @@
 {
-  "versionCode": 4,
-  "versionName": "1.3.0",
-  "apkUrl": "https://raw.githubusercontent.com/chiraglohia123-dotcom/Prysm-APK-Guard/main/updates/Prysm-APK-Guard-1.3.0.apk",
-  "sha256": "a7c8c84c9da68f44586e239a4659f935501a390ab878515bdb444642a3d16653",
-  "notes": "Adds automatic background definition updates (JobScheduler + Wi-Fi only + 12h/Daily/Weekly), modernized Obsidian + Prism-Glass UI with floating pill navigation and animated radar shield, and a new crystalline prism-shield logo.",
-  "publishedAt": "2026-12-29T17:35:00Z"
+  "versionCode": 5,
+  "versionName": "2.0.0",
+  "apkUrl": "https://raw.githubusercontent.com/chiraglohia123-dotcom/Prysm-APK-Guard/main/updates/Prysm-APK-Guard-2.0.0.apk",
+  "sha256": "fba647611c33d4075dabea2c32e94f8fd713a8b066d7d38676cb6536d000f636",
+  "notes": "Major v2.0.0 release: one-click Scan All Files (Internal + SD Card), Cyber Tools hub (real RAM/storage telemetry, cache cleaner, junk/leftover APK cleaner, offline phishing & UPI/KYC link scanner, device security posture audit), futuristic Cyber-HUD UI, and new holographic orbital prism logo.",
+  "publishedAt": "2026-12-29T17:49:00Z"
 }

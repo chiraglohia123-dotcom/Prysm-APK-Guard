@@ -4,7 +4,15 @@ Prysm APK Guard is a Kotlin + Jetpack Compose Android antivirus focused on **fil
 
 Everything runs **100% offline** on the device — no files or app lists are uploaded.
 
-## Key Features
+## Key Features (v2.0.0)
+
+- **One-Click Full Storage Scan (Internal + SD Card)**
+  - Discovers internal shared storage plus any mounted removable SD cards / external volumes and deep-scans them in one click (with canonical symlink-loop guards and OS-protected directory skipping).
+- **Cyber Tools Hub (`Tools` tab)**
+  - **Cache & Memory Cleaner:** Real RAM & per-volume storage telemetry (`ActivityManager` + `StatFs`), one-tap app cache cleanup with exact bytes freed, and shortcut to Android System Storage Settings for other apps' private caches.
+  - **Junk & Leftover APK Cleaner:** Finds stale `.apk`/`.xapk` installers, `.tmp`/`.part` files, and large ≥50 MB downloads across Internal + SD storage.
+  - **Offline Phishing & Scam Link Scanner:** Detects HTTP, raw IP hosts, Punycode, `@` masking, shorteners, risky TLDs, direct APK links, and banking/UPI/KYC spoofing lures.
+  - **Device Security Posture Audit:** Real 0–100 score across Screen Lock, USB Debugging (ADB), Root indicators, Storage Encryption, OS Security Patch age, VPN status, and Full Storage Access.
 
 - **File & Download Malware Scanner**
   - Streaming **SHA-256 & MD5** signature matching (includes the standard EICAR test signature).

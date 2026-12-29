@@ -154,5 +154,71 @@ enum class DashboardTab(val label: String) {
     SHIELD("Shield"),
     FILES("Files"),
     APPS("Apps"),
+    TOOLS("Tools"),
     VAULT("Vault")
 }
+
+data class StorageVolumeInfo(
+    val label: String,
+    val path: String,
+    val isRemovable: Boolean,
+    val totalBytes: Long,
+    val freeBytes: Long
+) {
+    val usedBytes: Long get() = (totalBytes - freeBytes).coerceAtLeast(0L)
+    val usedFraction: Float get() = if (totalBytes > 0L) (usedBytes.toFloat() / totalBytes).coerceIn(0f, 1f) else 0f
+}
+
+data class MemoryStats(
+    val totalRamBytes: Long = 0L,
+    val availableRamBytes: Long = 0L,
+    val isLowMemory: Boolean = false,
+    val appCacheBytes: Long = 0L,
+    val storageVolumes: List<StorageVolumeInfo> = emptyList()
+) {
+    val usedRamBytes: Long get() = (totalRamBytes - availableRamBytes).coerceAtLeast(0L)
+    val usedRamFraction: Float get() = if (totalRamBytes > 0L) (usedRamBytes.toFloat() / totalRamBytes).coerceIn(0f, 1f) else 0f
+    val totalStorageBytes: Long get() = storageVolumes.sumOf { it.totalBytes }
+    val freeStorageBytes: Long get() = storageVolumes.sumOf { it.freeBytes }
+    val usedStorageFraction: Float
+        get() = if (totalStorageBytes > 0L) ((totalStorageBytes - freeStorageBytes).toFloat() / totalStorageBytes).coerceIn(0f, 1f) else 0f
+}
+
+data class CacheCleanupResult(
+    val bytesFreed: Long,
+    val filesRemoved: Int,
+    val ramBeforeBytes: Long,
+    val ramAfterBytes: Long
+)
+
+data class JunkFileItem(
+    val path: String,
+    val name: String,
+    val sizeBytes: Long,
+    val category: String
+)
+
+data class SecurityCheckItem(
+    val id: String,
+    val title: String,
+    val detail: String,
+    val passed: Boolean,
+    val severity: Severity,
+    val actionLabel: String? = null,
+    val settingsAction: String? = null
+)
+
+data class DeviceSecurityReport(
+    val score: Int,
+    val checks: List<SecurityCheckItem>,
+    val securityPatch: String,
+    val checkedAtMillis: Long
+)
+
+data class UrlScanResult(
+    val inputUrl: String,
+    val normalizedHost: String,
+    val riskScore: Int,
+    val severity: Severity,
+    val findings: List<Finding>
+)

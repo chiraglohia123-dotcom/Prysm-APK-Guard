@@ -11,15 +11,18 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -43,19 +46,22 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.pocketguard.antivirus.R
 import com.pocketguard.antivirus.model.Finding
 import com.pocketguard.antivirus.model.ScanProgress
 import com.pocketguard.antivirus.model.Severity
@@ -67,13 +73,74 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * Frosted obsidian card with a subtle specular highlight border.
+ * Void-obsidian backdrop with subtle holographic cyber grid and corner nebula glow.
+ */
+@Composable
+fun FuturisticBackdrop(content: @Composable BoxScope.() -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(PgColors.Background)
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            // Subtle cyan aura top-left
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(PgColors.Sky.copy(alpha = 0.14f), Color.Transparent),
+                    center = Offset(size.width * 0.18f, size.height * 0.08f),
+                    radius = size.width * 0.72f
+                ),
+                center = Offset(size.width * 0.18f, size.height * 0.08f),
+                radius = size.width * 0.72f
+            )
+            // Subtle violet aura right-middle
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(PgColors.Violet.copy(alpha = 0.12f), Color.Transparent),
+                    center = Offset(size.width * 0.92f, size.height * 0.42f),
+                    radius = size.width * 0.65f
+                ),
+                center = Offset(size.width * 0.92f, size.height * 0.42f),
+                radius = size.width * 0.65f
+            )
+            // Subtle mint aura bottom
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(PgColors.Emerald.copy(alpha = 0.09f), Color.Transparent),
+                    center = Offset(size.width * 0.35f, size.height * 0.96f),
+                    radius = size.width * 0.7f
+                ),
+                center = Offset(size.width * 0.35f, size.height * 0.96f),
+                radius = size.width * 0.7f
+            )
+            // Faint cyber-grid overlay
+            val step = 36.dp.toPx()
+            val gridColor = Color(0xFF00F0FF).copy(alpha = 0.035f)
+            var x = 0f
+            while (x < size.width) {
+                drawLine(gridColor, Offset(x, 0f), Offset(x, size.height), strokeWidth = 1f)
+                x += step
+            }
+            var y = 0f
+            while (y < size.height) {
+                drawLine(gridColor, Offset(0f, y), Offset(size.width, y), strokeWidth = 1f)
+                y += step
+            }
+        }
+        content()
+    }
+}
+
+/**
+ * Frosted glass card with holographic gradient border and optional HUD corner reticle brackets.
  */
 @Composable
 fun GlassCard(
     modifier: Modifier = Modifier,
     borderColor: Color = PgColors.Border,
     cornerRadius: Dp = 20.dp,
+    showHudCorners: Boolean = false,
+    cornerAccent: Color = PgColors.Sky,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val shape = RoundedCornerShape(cornerRadius)
@@ -86,72 +153,100 @@ fun GlassCard(
                 width = 1.dp,
                 brush = Brush.verticalGradient(
                     listOf(
-                        Color.White.copy(alpha = 0.10f),
-                        borderColor.copy(alpha = 0.55f)
+                        if (showHudCorners) cornerAccent.copy(alpha = 0.38f) else Color.White.copy(alpha = 0.11f),
+                        borderColor.copy(alpha = 0.50f)
                     )
                 ),
                 shape = shape
-            ),
+            )
+            .drawWithContent {
+                drawContent()
+                if (showHudCorners) {
+                    val len = 14.dp.toPx()
+                    val stroke = 2.dp.toPx()
+                    val pad = 8.dp.toPx()
+                    val c = cornerAccent.copy(alpha = 0.75f)
+                    // Top-left bracket
+                    drawLine(c, Offset(pad, pad), Offset(pad + len, pad), stroke, StrokeCap.Round)
+                    drawLine(c, Offset(pad, pad), Offset(pad, pad + len), stroke, StrokeCap.Round)
+                    // Top-right bracket
+                    drawLine(c, Offset(size.width - pad - len, pad), Offset(size.width - pad, pad), stroke, StrokeCap.Round)
+                    drawLine(c, Offset(size.width - pad, pad), Offset(size.width - pad, pad + len), stroke, StrokeCap.Round)
+                    // Bottom-left bracket
+                    drawLine(c, Offset(pad, size.height - pad), Offset(pad + len, size.height - pad), stroke, StrokeCap.Round)
+                    drawLine(c, Offset(pad, size.height - pad - len), Offset(pad, size.height - pad), stroke, StrokeCap.Round)
+                    // Bottom-right bracket
+                    drawLine(c, Offset(size.width - pad - len, size.height - pad), Offset(size.width - pad, size.height - pad), stroke, StrokeCap.Round)
+                    drawLine(c, Offset(size.width - pad, size.height - pad - len), Offset(size.width - pad, size.height - pad), stroke, StrokeCap.Round)
+                }
+            },
         content = content
     )
 }
 
 /**
- * High-resolution faceted prism-shield brand mark for headers.
+ * High-resolution holographic prism-shield brand mark.
  */
 @Composable
-fun PrismLogoMark(modifier: Modifier = Modifier.size(34.dp)) {
-    val shape = RoundedCornerShape(10.dp)
+fun PrismLogoMark(modifier: Modifier = Modifier.size(38.dp)) {
+    val shape = RoundedCornerShape(11.dp)
     Box(
         modifier = modifier
             .clip(shape)
             .border(
-                width = 1.dp,
-                brush = Brush.linearGradient(
-                    listOf(PgColors.Emerald.copy(alpha = 0.65f), PgColors.Violet.copy(alpha = 0.5f))
-                ),
+                width = 1.2.dp,
+                brush = PgColors.PrismTriGradient,
                 shape = shape
             )
     ) {
-        androidx.compose.foundation.Image(
-            painter = androidx.compose.ui.res.painterResource(id = com.pocketguard.antivirus.R.drawable.ic_prysm_logo),
+        Image(
+            painter = painterResource(id = R.drawable.ic_prysm_logo),
             contentDescription = "Prysm APK Guard Logo",
-            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+            contentScale = ContentScale.Crop,
             modifier = Modifier.matchParentSize()
         )
     }
 }
 
 /**
- * Animated radar/prism shield gauge used as the centerpiece of the Shield dashboard.
+ * Dual counter-rotating futuristic gyroscope radar shield centerpiece.
  */
 @Composable
 fun PrismOrbGauge(
     statusColor: Color,
     isScanning: Boolean,
     icon: ImageVector,
-    modifier: Modifier = Modifier.size(168.dp)
+    modifier: Modifier = Modifier.size(172.dp)
 ) {
     val animatedColor by animateColorAsState(
         targetValue = statusColor,
         animationSpec = tween(500),
         label = "orbColor"
     )
-    val transition = rememberInfiniteTransition(label = "prismOrb")
-    val rotation by transition.animateFloat(
+    val transition = rememberInfiniteTransition(label = "prismHudOrb")
+    val outerRot by transition.animateFloat(
         initialValue = 0f,
         targetValue = 360f,
         animationSpec = infiniteRepeatable(
-            animation = tween(if (isScanning) 1800 else 9000, easing = LinearEasing),
+            animation = tween(if (isScanning) 1900 else 10000, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
-        label = "orbRotation"
+        label = "outerRot"
+    )
+    val innerRot by transition.animateFloat(
+        initialValue = 360f,
+        targetValue = 0f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(if (isScanning) 1400 else 7500, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "innerRot"
     )
     val pulse by transition.animateFloat(
-        initialValue = 0.88f,
+        initialValue = 0.86f,
         targetValue = 1.0f,
         animationSpec = infiniteRepeatable(
-            animation = tween(if (isScanning) 900 else 2600, easing = FastOutSlowInEasing),
+            animation = tween(if (isScanning) 800 else 2500, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "orbPulse"
@@ -162,12 +257,12 @@ fun PrismOrbGauge(
             val radius = size.minDimension / 2f
             val center = Offset(size.width / 2f, size.height / 2f)
 
-            // Ambient radial glow
+            // Ambient plasma aura
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        animatedColor.copy(alpha = 0.28f * pulse),
-                        animatedColor.copy(alpha = 0.06f),
+                        animatedColor.copy(alpha = 0.30f * pulse),
+                        PgColors.Violet.copy(alpha = 0.08f * pulse),
                         Color.Transparent
                     ),
                     center = center,
@@ -177,11 +272,12 @@ fun PrismOrbGauge(
                 center = center
             )
 
-            // Subtle degree tick ring
-            val tickOuter = radius * 0.92f
-            val tickInner = radius * 0.85f
-            for (i in 0 until 36) {
-                val angleRad = Math.toRadians((i * 10).toDouble())
+            // Degree compass ticks
+            val tickOuter = radius * 0.96f
+            val tickInner = radius * 0.89f
+            for (i in 0 until 48) {
+                val angleRad = Math.toRadians((i * 7.5).toDouble())
+                val major = i % 4 == 0
                 val start = Offset(
                     center.x + (tickInner * cos(angleRad)).toFloat(),
                     center.y + (tickInner * sin(angleRad)).toFloat()
@@ -191,61 +287,73 @@ fun PrismOrbGauge(
                     center.y + (tickOuter * sin(angleRad)).toFloat()
                 )
                 drawLine(
-                    color = animatedColor.copy(alpha = if (i % 3 == 0) 0.42f else 0.14f),
+                    color = if (major) animatedColor.copy(alpha = 0.55f) else PgColors.Sky.copy(alpha = 0.16f),
                     start = start,
                     end = end,
-                    strokeWidth = if (i % 3 == 0) 2.2f else 1.2f,
+                    strokeWidth = if (major) 2.2f else 1.1f,
                     cap = StrokeCap.Round
                 )
             }
 
-            // Track ring
-            val ringRadius = radius * 0.72f
+            // Outer segmented gyroscope ring
+            val outerR = radius * 0.80f
+            val outerSize = Size(outerR * 2f, outerR * 2f)
+            val outerTL = Offset(center.x - outerR, center.y - outerR)
             drawCircle(
-                color = Color.White.copy(alpha = 0.07f),
-                radius = ringRadius,
+                color = Color.White.copy(alpha = 0.06f),
+                radius = outerR,
                 center = center,
-                style = Stroke(width = 7.dp.toPx())
+                style = Stroke(width = 5.5.dp.toPx())
             )
-
-            // Luminous sweeping arc
-            val arcSize = Size(ringRadius * 2f, ringRadius * 2f)
-            val topLeft = Offset(center.x - ringRadius, center.y - ringRadius)
             drawArc(
                 brush = Brush.sweepGradient(
-                    colors = listOf(
-                        Color.Transparent,
-                        PgColors.Sky.copy(alpha = 0.65f),
-                        animatedColor
-                    ),
+                    listOf(Color.Transparent, PgColors.Sky, animatedColor),
                     center = center
                 ),
-                startAngle = rotation,
-                sweepAngle = if (isScanning) 140f else 220f,
+                startAngle = outerRot,
+                sweepAngle = if (isScanning) 145f else 230f,
                 useCenter = false,
-                topLeft = topLeft,
-                size = arcSize,
-                style = Stroke(width = 7.dp.toPx(), cap = StrokeCap.Round)
+                topLeft = outerTL,
+                size = outerSize,
+                style = Stroke(width = 5.5.dp.toPx(), cap = StrokeCap.Round)
             )
 
-            // Inner glass disc
+            // Counter-rotating inner neon violet/cyan HUD arcs
+            val innerR = radius * 0.65f
+            val innerSize = Size(innerR * 2f, innerR * 2f)
+            val innerTL = Offset(center.x - innerR, center.y - innerR)
+            for (seg in listOf(0f, 120f, 240f)) {
+                drawArc(
+                    color = if (seg == 120f) PgColors.Violet.copy(alpha = 0.72f) else PgColors.Sky.copy(alpha = 0.52f),
+                    startAngle = innerRot + seg,
+                    sweepAngle = 62f,
+                    useCenter = false,
+                    topLeft = innerTL,
+                    size = innerSize,
+                    style = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round)
+                )
+            }
+
+            // Core glass disc
             drawCircle(
                 brush = Brush.verticalGradient(
-                    colors = listOf(
-                        animatedColor.copy(alpha = 0.22f),
-                        PgColors.Surface.copy(alpha = 0.92f)
+                    listOf(
+                        animatedColor.copy(alpha = 0.24f),
+                        Color(0xFF070F20).copy(alpha = 0.94f)
                     ),
-                    startY = center.y - radius * 0.52f,
-                    endY = center.y + radius * 0.52f
+                    startY = center.y - radius * 0.50f,
+                    endY = center.y + radius * 0.50f
                 ),
-                radius = radius * 0.54f,
+                radius = radius * 0.50f,
                 center = center
             )
             drawCircle(
-                color = animatedColor.copy(alpha = 0.45f),
-                radius = radius * 0.54f,
+                brush = Brush.linearGradient(
+                    listOf(animatedColor.copy(alpha = 0.65f), PgColors.Violet.copy(alpha = 0.35f))
+                ),
+                radius = radius * 0.50f,
                 center = center,
-                style = Stroke(width = 1.5.dp.toPx())
+                style = Stroke(width = 1.6.dp.toPx())
             )
         }
 
@@ -253,14 +361,69 @@ fun PrismOrbGauge(
             imageVector = icon,
             contentDescription = null,
             tint = animatedColor,
-            modifier = Modifier.size(48.dp)
+            modifier = Modifier.size(46.dp)
         )
     }
 }
 
 /**
- * Compact circular risk arc gauge for detail bottom sheets.
+ * Circular holographic telemetry gauge for RAM, Storage, or Device Security Score.
  */
+@Composable
+fun MiniTelemetryGauge(
+    fraction: Float,
+    valueText: String,
+    label: String,
+    accent: Color,
+    modifier: Modifier = Modifier,
+    sizeDp: Dp = 74.dp
+) {
+    val animatedSweep by animateFloatAsState(
+        targetValue = (fraction.coerceIn(0f, 1f)) * 360f,
+        animationSpec = tween(650, easing = FastOutSlowInEasing),
+        label = "telemetrySweep"
+    )
+    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(modifier = Modifier.size(sizeDp), contentAlignment = Alignment.Center) {
+            Canvas(modifier = Modifier.matchParentSize()) {
+                val stroke = 6.dp.toPx()
+                val inset = stroke / 2f
+                val arcSize = Size(size.width - stroke, size.height - stroke)
+                drawArc(
+                    color = Color.White.copy(alpha = 0.08f),
+                    startAngle = -90f,
+                    sweepAngle = 360f,
+                    useCenter = false,
+                    topLeft = Offset(inset, inset),
+                    size = arcSize,
+                    style = Stroke(width = stroke, cap = StrokeCap.Round)
+                )
+                drawArc(
+                    brush = Brush.linearGradient(listOf(accent, PgColors.Sky)),
+                    startAngle = -90f,
+                    sweepAngle = animatedSweep.coerceAtLeast(10f),
+                    useCenter = false,
+                    topLeft = Offset(inset, inset),
+                    size = arcSize,
+                    style = Stroke(width = stroke, cap = StrokeCap.Round)
+                )
+            }
+            Text(
+                text = valueText,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.ExtraBold,
+                color = PgColors.TextPrimary
+            )
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = label.uppercase(Locale.US),
+            style = MaterialTheme.typography.labelSmall,
+            color = PgColors.TextSecondary
+        )
+    }
+}
+
 @Composable
 fun RiskArcIndicator(
     score: Int,
@@ -315,9 +478,6 @@ fun RiskArcIndicator(
     }
 }
 
-/**
- * Compact live status pill with a glowing dot.
- */
 @Composable
 fun StatusPill(
     text: String,
@@ -326,9 +486,9 @@ fun StatusPill(
 ) {
     Surface(
         modifier = modifier,
-        color = accent.copy(alpha = 0.12f),
+        color = accent.copy(alpha = 0.13f),
         shape = RoundedCornerShape(999.dp),
-        border = BorderStroke(1.dp, accent.copy(alpha = 0.35f))
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.42f))
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
@@ -350,9 +510,6 @@ fun StatusPill(
     }
 }
 
-/**
- * Modern luminous gradient primary call-to-action button.
- */
 @Composable
 fun GradientActionButton(
     text: String,
@@ -371,6 +528,11 @@ fun GradientActionButton(
             .background(
                 brush = if (enabled) brush else Brush.linearGradient(listOf(PgColors.SurfaceElevated, PgColors.SurfaceElevated))
             )
+            .border(
+                width = 1.dp,
+                color = if (enabled) Color.White.copy(alpha = 0.28f) else PgColors.Border,
+                shape = shape
+            )
             .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
@@ -378,7 +540,7 @@ fun GradientActionButton(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = if (enabled) Color(0xFF02211A) else PgColors.TextMuted,
+                tint = if (enabled) Color(0xFF011B19) else PgColors.TextMuted,
                 modifier = Modifier.size(20.dp)
             )
             Spacer(Modifier.width(8.dp))
@@ -386,7 +548,7 @@ fun GradientActionButton(
                 text = text,
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.ExtraBold,
-                color = if (enabled) Color(0xFF02211A) else PgColors.TextMuted
+                color = if (enabled) Color(0xFF011B19) else PgColors.TextMuted
             )
         }
     }
@@ -400,7 +562,7 @@ fun SeverityBadge(severity: Severity, modifier: Modifier = Modifier) {
         modifier = modifier,
         color = bg,
         shape = RoundedCornerShape(999.dp),
-        border = BorderStroke(1.dp, fg.copy(alpha = 0.40f))
+        border = BorderStroke(1.dp, fg.copy(alpha = 0.45f))
     ) {
         Text(
             text = severity.label.uppercase(Locale.US),
@@ -451,9 +613,7 @@ fun RiskMeterBar(score: Int, severity: Severity, modifier: Modifier = Modifier) 
                     .fillMaxWidth(animatedProgress)
                     .height(8.dp)
                     .clip(RoundedCornerShape(999.dp))
-                    .background(
-                        Brush.horizontalGradient(listOf(color.copy(alpha = 0.75f), color))
-                    )
+                    .background(Brush.horizontalGradient(listOf(color.copy(alpha = 0.7f), color)))
             )
         }
     }
@@ -467,8 +627,10 @@ fun ScanProgressCard(
 ) {
     GlassCard(
         modifier = modifier,
-        borderColor = PgColors.Emerald.copy(alpha = 0.5f),
-        cornerRadius = 18.dp
+        borderColor = PgColors.Sky.copy(alpha = 0.55f),
+        cornerRadius = 18.dp,
+        showHudCorners = true,
+        cornerAccent = PgColors.Sky
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(
@@ -487,7 +649,7 @@ fun ScanProgressCard(
                     Text(
                         text = progress.currentItem.ifBlank { "Working..." },
                         style = MaterialTheme.typography.bodySmall,
-                        color = PgColors.TextSecondary,
+                        color = PgColors.Sky,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -514,7 +676,7 @@ fun ScanProgressCard(
                         .fillMaxWidth(if (progress.totalCount > 0) progress.fraction.coerceAtLeast(0.04f) else 0.45f)
                         .height(7.dp)
                         .clip(RoundedCornerShape(999.dp))
-                        .background(PgColors.PrismGradient)
+                        .background(PgColors.PrismTriGradient)
                 )
             }
             Spacer(modifier = Modifier.height(8.dp))
@@ -524,9 +686,9 @@ fun ScanProgressCard(
             ) {
                 Text(
                     text = if (progress.totalCount > 0) {
-                        "${progress.scannedCount} / ${progress.totalCount} items"
+                        "${progress.scannedCount} / ${progress.totalCount} files"
                     } else {
-                        "Preparing scan..."
+                        "Indexing volumes..."
                     },
                     style = MaterialTheme.typography.labelSmall,
                     color = PgColors.TextSecondary
@@ -550,7 +712,7 @@ fun FindingDetailCard(finding: Finding) {
         modifier = Modifier.fillMaxWidth(),
         color = PgColors.BackgroundAlt,
         shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(1.dp, fg.copy(alpha = 0.28f))
+        border = BorderStroke(1.dp, fg.copy(alpha = 0.30f))
     ) {
         Row(
             modifier = Modifier.padding(12.dp),
@@ -624,7 +786,7 @@ fun BannerAlert(
         modifier = modifier.fillMaxWidth(),
         color = PgColors.SurfaceElevated,
         shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(1.dp, PgColors.Emerald.copy(alpha = 0.35f))
+        border = BorderStroke(1.dp, PgColors.Sky.copy(alpha = 0.40f))
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
@@ -633,7 +795,7 @@ fun BannerAlert(
             Box(
                 modifier = Modifier
                     .size(7.dp)
-                    .background(PgColors.Emerald, CircleShape)
+                    .background(PgColors.Sky, CircleShape)
             )
             Spacer(Modifier.width(10.dp))
             Text(

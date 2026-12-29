@@ -86,6 +86,76 @@ class FileScanner(
         results.sortedWith(compareByDescending<FileScanResult> { it.riskScore }.thenBy { it.fileName.lowercase() })
     }
 
+    /**
+     * One-click full storage scan across internal shared storage and every mounted
+     * removable SD card / external volume. Prevents symlink loops and skips Android-locked dirs.
+     */
+    suspend fun scanAllStorage(
+        roots: List<Pair<String, File>>,
+        settings: ScannerSettings,
+        onProgress: (ScanProgress) -> Unit
+    ): List<FileScanResult> = withContext(Dispatchers.IO) {
+        if (roots.isEmpty()) return@withContext emptyList()
+
+        onProgress(
+            ScanProgress(
+                isScanning = true,
+                label = "Scanning Internal + SD",
+                currentItem = "Indexing ${roots.joinToString(" + ") { it.first }}..."
+            )
+        )
+
+        val visitedDirs = mutableSetOf<String>()
+        val files = mutableListOf<File>()
+        val maxFiles = 5000
+
+        for ((label, root) in roots) {
+            coroutineContext.ensureActive()
+            onProgress(
+                ScanProgress(
+                    isScanning = true,
+                    label = "Indexing $label",
+                    currentItem = root.absolutePath,
+                    totalCount = files.size
+                )
+            )
+            collectFilesSafe(root, files, visitedDirs, settings.includeHiddenFiles, maxFiles)
+        }
+
+        val results = mutableListOf<FileScanResult>()
+        val maxBytes = settings.maxFileSizeMb * 1024L * 1024L
+        var threats = 0
+
+        files.forEachIndexed { index, file ->
+            coroutineContext.ensureActive()
+            onProgress(
+                ScanProgress(
+                    isScanning = true,
+                    label = "Deep Scan • Internal + SD",
+                    currentItem = file.name,
+                    scannedCount = index,
+                    totalCount = files.size,
+                    threatsFound = threats
+                )
+            )
+            val result = scanSingleFile(file, maxBytes, settings)
+            if (result.isThreat) threats++
+            results.add(result)
+        }
+
+        onProgress(
+            ScanProgress(
+                isScanning = false,
+                label = "Deep Scan • Internal + SD",
+                currentItem = "Complete",
+                scannedCount = files.size,
+                totalCount = files.size,
+                threatsFound = threats
+            )
+        )
+        results.sortedWith(compareByDescending<FileScanResult> { it.riskScore }.thenBy { it.fileName.lowercase() })
+    }
+
     suspend fun scanSingleUri(
         uri: Uri,
         settings: ScannerSettings,
@@ -268,6 +338,33 @@ class FileScanner(
             if (child.isDirectory) {
                 collectFiles(child, out, includeHidden, maxFiles)
             } else if (child.isFile) {
+                out.add(child)
+            }
+        }
+    }
+
+    private fun collectFilesSafe(
+        dir: File,
+        out: MutableList<File>,
+        visitedDirs: MutableSet<String>,
+        includeHidden: Boolean,
+        maxFiles: Int
+    ) {
+        if (out.size >= maxFiles) return
+        val canonical = runCatching { dir.canonicalPath }.getOrDefault(dir.absolutePath)
+        if (!visitedDirs.add(canonical)) return
+        // Skip OS-restricted app-private folders that unrooted Android blocks anyway
+        val lowerPath = canonical.lowercase()
+        if (lowerPath.endsWith("/android/data") || lowerPath.endsWith("/android/obb") || lowerPath.endsWith("/proc") || lowerPath.endsWith("/sys")) {
+            return
+        }
+        val children = dir.listFiles() ?: return
+        for (child in children) {
+            if (out.size >= maxFiles) return
+            if (!includeHidden && child.name.startsWith(".")) continue
+            if (child.isDirectory) {
+                collectFilesSafe(child, out, visitedDirs, includeHidden, maxFiles)
+            } else if (child.isFile && child.canRead()) {
                 out.add(child)
             }
         }

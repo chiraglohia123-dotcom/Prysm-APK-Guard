@@ -21,8 +21,8 @@ android {
         applicationId = "com.pocketguard.antivirus"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.3.0"
+        versionCode = 5
+        versionName = "2.0.0"
 
         val defaultUpdateRepo = (project.findProperty("pocketguard.updateRepo") as? String)?.trim().orEmpty()
         buildConfigField("String", "DEFAULT_UPDATE_REPO", "\"$defaultUpdateRepo\"")
