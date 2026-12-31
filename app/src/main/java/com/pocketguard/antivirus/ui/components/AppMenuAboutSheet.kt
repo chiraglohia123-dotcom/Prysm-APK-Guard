@@ -162,18 +162,20 @@ fun AppMenuAboutSheet(
                         letterSpacing = 1.2.sp,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
                     )
-                    MenuActionRow(
-                        icon = Icons.Rounded.SystemUpdate,
-                        accent = PgColors.Emerald,
-                        title = "Check App Updates",
-                        subtitle = "Check HTTPS release feed in Vault",
-                        onClick = {
-                            onDismiss()
-                            onNavigate(DashboardTab.VAULT)
-                            onCheckAppUpdates()
-                        }
-                    )
-                    HorizontalDivider(color = Color.White.copy(alpha = 0.06f), modifier = Modifier.padding(horizontal = 16.dp))
+                    if (BuildConfig.ENABLE_SELF_UPDATE) {
+                        MenuActionRow(
+                            icon = Icons.Rounded.SystemUpdate,
+                            accent = PgColors.Emerald,
+                            title = "Check App Updates",
+                            subtitle = "Check HTTPS release feed in Vault",
+                            onClick = {
+                                onDismiss()
+                                onNavigate(DashboardTab.VAULT)
+                                onCheckAppUpdates()
+                            }
+                        )
+                        HorizontalDivider(color = Color.White.copy(alpha = 0.06f), modifier = Modifier.padding(horizontal = 16.dp))
+                    }
                     MenuActionRow(
                         icon = Icons.Rounded.Sync,
                         accent = PgColors.Sky,

@@ -344,6 +344,10 @@ class PocketGuardViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     fun checkForAppUpdates() {
+        if (!BuildConfig.ENABLE_SELF_UPDATE) {
+            _uiState.update { it.copy(bannerMessage = "App updates are managed through Google Play.") }
+            return
+        }
         val url = _uiState.value.updateConfig.resolvedVersionUrl
         if (url == null) {
             _uiState.update {
@@ -380,6 +384,7 @@ class PocketGuardViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     fun downloadAppUpdate(manifest: AppReleaseManifest) {
+        if (!BuildConfig.ENABLE_SELF_UPDATE) return
         viewModelScope.launch {
             _uiState.update {
                 it.copy(appUpdateState = AppUpdateState.Downloading(manifest, 0f, 0L, 0L))
@@ -404,6 +409,7 @@ class PocketGuardViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     fun installDownloadedUpdate(apkPath: String) {
+        if (!BuildConfig.ENABLE_SELF_UPDATE) return
         if (!onlineUpdater.canInstallPackages()) {
             _uiState.update {
                 it.copy(bannerMessage = "Allow 'Install unknown apps' for Prysm APK Guard, then tap Install Update again.")

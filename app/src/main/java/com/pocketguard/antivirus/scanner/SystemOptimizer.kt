@@ -212,7 +212,8 @@ class SystemOptimizer(private val context: Context) {
 
         val runtime = Runtime.getRuntime()
         val heapBefore = (runtime.totalMemory() - runtime.freeMemory()).coerceAtLeast(0L)
-        val restrictedByOs = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
+        val restrictedByOs = !com.pocketguard.antivirus.BuildConfig.ENABLE_TASK_KILLER ||
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
         val releaseLabel = Build.VERSION.RELEASE ?: "API ${Build.VERSION.SDK_INT}"
 
         var sentCount = 0

@@ -35,6 +35,7 @@ class OnlineUpdater(private val context: Context) {
         onProgress: (progress: Float, bytesRead: Long, totalBytes: Long) -> Unit
     ): Result<File> = withContext(Dispatchers.IO) {
         runCatching {
+            check(com.pocketguard.antivirus.BuildConfig.ENABLE_SELF_UPDATE) { "In-app APK updates are disabled on Google Play builds." }
             require(manifest.apkUrl.startsWith("https://")) { "APK download URL must use HTTPS" }
             updatesDir.mkdirs()
             // Remove stale APK files before saving the new update
@@ -90,6 +91,7 @@ class OnlineUpdater(private val context: Context) {
     }
 
     fun canInstallPackages(): Boolean {
+        if (!com.pocketguard.antivirus.BuildConfig.ENABLE_SELF_UPDATE) return false
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             context.packageManager.canRequestPackageInstalls()
         } else {
@@ -98,6 +100,7 @@ class OnlineUpdater(private val context: Context) {
     }
 
     fun launchInstallUnknownAppsSettings() {
+        if (!com.pocketguard.antivirus.BuildConfig.ENABLE_SELF_UPDATE) return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val intent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES).apply {
                 data = Uri.parse("package:${context.packageName}")
@@ -108,6 +111,7 @@ class OnlineUpdater(private val context: Context) {
     }
 
     fun launchApkInstaller(apkFile: File): Result<Unit> = runCatching {
+        check(com.pocketguard.antivirus.BuildConfig.ENABLE_SELF_UPDATE) { "In-app APK updates are disabled on Google Play builds." }
         require(apkFile.exists()) { "Downloaded APK is missing. Please download again." }
         val authority = "${context.packageName}.fileprovider"
         val contentUri = FileProvider.getUriForFile(context, authority, apkFile)

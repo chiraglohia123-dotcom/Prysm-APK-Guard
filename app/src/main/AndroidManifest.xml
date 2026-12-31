@@ -24,14 +24,8 @@
     <!-- Allows launching Android's system uninstall dialog when the user chooses to remove a risky app -->
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
 
-    <!-- Allows launching Android's installer for verified in-app APK updates -->
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
-
     <!-- Keeps scheduled automatic definition updates active after device reboot -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-
-    <!-- Allows stopping cached background user apps when the user taps Clean RAM -->
-    <uses-permission android:name="android.permission.KILL_BACKGROUND_PROCESSES" />
 
     <application
         android:allowBackup="false"

@@ -924,14 +924,16 @@ private fun OnlineUpdatesGlassCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                GradientActionButton(
-                    text = "Check App",
-                    icon = Icons.Rounded.SystemUpdate,
-                    enabled = state.appUpdateState !is AppUpdateState.Checking &&
-                        state.appUpdateState !is AppUpdateState.Downloading,
-                    modifier = Modifier.weight(1f),
-                    onClick = onCheckAppUpdates
-                )
+                if (com.pocketguard.antivirus.BuildConfig.ENABLE_SELF_UPDATE) {
+                    GradientActionButton(
+                        text = "Check App",
+                        icon = Icons.Rounded.SystemUpdate,
+                        enabled = state.appUpdateState !is AppUpdateState.Checking &&
+                            state.appUpdateState !is AppUpdateState.Downloading,
+                        modifier = Modifier.weight(1f),
+                        onClick = onCheckAppUpdates
+                    )
+                }
                 GlassCapsuleButton(
                     text = if (state.isUpdatingDefinitions) "Syncing..." else "Update Defs",
                     icon = if (state.isUpdatingDefinitions) null else Icons.Rounded.Sync,
@@ -941,6 +943,13 @@ private fun OnlineUpdatesGlassCard(
                     heightDp = 52,
                     modifier = Modifier.weight(1f),
                     onClick = onUpdateDefinitions
+                )
+            }
+            if (!com.pocketguard.antivirus.BuildConfig.ENABLE_SELF_UPDATE) {
+                Text(
+                    text = "App updates are delivered automatically via Google Play.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = PgColors.TextMuted
                 )
             }
 

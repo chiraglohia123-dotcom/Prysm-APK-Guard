@@ -478,16 +478,33 @@ fun ShieldScreen(
                             Spacer(Modifier.width(6.dp))
                             Text(if (state.isClearingCache) "Cleaning..." else "Clear Cache", fontWeight = FontWeight.Bold, fontSize = 12.sp)
                         }
-                        Button(
-                            onClick = onCleanRam,
-                            enabled = !state.isCleaningRam,
-                            colors = ButtonDefaults.buttonColors(containerColor = PgColors.Violet, contentColor = Color.White),
-                            shape = RoundedCornerShape(999.dp),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(Icons.Rounded.Speed, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(if (state.isCleaningRam) "Freeing..." else "Clean RAM", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        if (com.pocketguard.antivirus.BuildConfig.ENABLE_TASK_KILLER) {
+                            Button(
+                                onClick = onCleanRam,
+                                enabled = !state.isCleaningRam,
+                                colors = ButtonDefaults.buttonColors(containerColor = PgColors.Violet, contentColor = Color.White),
+                                shape = RoundedCornerShape(999.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(Icons.Rounded.Speed, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(if (state.isCleaningRam) "Freeing..." else "Clean RAM", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            }
+                        } else {
+                            Button(
+                                onClick = {
+                                    runCatching { context.startActivity(Intent(Settings.ACTION_MANAGE_ALL_APPLICATIONS_SETTINGS)) }
+                                        .onFailure { runCatching { context.startActivity(Intent(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS)) } }
+                                        .onFailure { runCatching { context.startActivity(Intent(Settings.ACTION_SETTINGS)) } }
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = PgColors.Violet, contentColor = Color.White),
+                                shape = RoundedCornerShape(999.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(Icons.Rounded.Speed, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Manage Apps", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            }
                         }
                     }
 

@@ -231,14 +231,28 @@ fun ToolsScreen(
                             modifier = Modifier.weight(1f),
                             onClick = onClearCache
                         )
-                        GradientActionButton(
-                            text = if (state.isCleaningRam) "Freeing..." else "Clean RAM",
-                            icon = Icons.Rounded.Speed,
-                            enabled = !state.isCleaningRam,
-                            brush = Brush.linearGradient(listOf(PgColors.Violet, PgColors.Sky)),
-                            modifier = Modifier.weight(1f),
-                            onClick = onCleanRam
-                        )
+                        if (com.pocketguard.antivirus.BuildConfig.ENABLE_TASK_KILLER) {
+                            GradientActionButton(
+                                text = if (state.isCleaningRam) "Freeing..." else "Clean RAM",
+                                icon = Icons.Rounded.Speed,
+                                enabled = !state.isCleaningRam,
+                                brush = Brush.linearGradient(listOf(PgColors.Violet, PgColors.Sky)),
+                                modifier = Modifier.weight(1f),
+                                onClick = onCleanRam
+                            )
+                        } else {
+                            GradientActionButton(
+                                text = "Manage Apps",
+                                icon = Icons.Rounded.Settings,
+                                brush = Brush.linearGradient(listOf(PgColors.Violet, PgColors.Sky)),
+                                modifier = Modifier.weight(1f),
+                                onClick = {
+                                    runCatching { context.startActivity(Intent(Settings.ACTION_MANAGE_ALL_APPLICATIONS_SETTINGS)) }
+                                        .onFailure { runCatching { context.startActivity(Intent(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS)) } }
+                                        .onFailure { runCatching { context.startActivity(Intent(Settings.ACTION_SETTINGS)) } }
+                                }
+                            )
+                        }
                     }
 
                     // Inline Cache result
