@@ -53,23 +53,31 @@ class FileScanner(
         collectFiles(directory, files, settings.includeHiddenFiles, maxFiles = 1500)
 
         val results = mutableListOf<FileScanResult>()
-        val maxBytes = settings.maxFileSizeMb * 1024L * 1024L
+        val maxBytes = settings.maxFileSizeBytes
         var threats = 0
 
+        var lastEmitMs = 0L
         files.forEachIndexed { index, file ->
             coroutineContext.ensureActive()
-            onProgress(
-                ScanProgress(
-                    isScanning = true,
-                    label = label,
-                    currentItem = file.name,
-                    scannedCount = index,
-                    totalCount = files.size,
-                    threatsFound = threats
+            val now = System.currentTimeMillis()
+            if (index == 0 || index == files.lastIndex || now - lastEmitMs >= 75L) {
+                lastEmitMs = now
+                onProgress(
+                    ScanProgress(
+                        isScanning = true,
+                        label = label,
+                        currentItem = file.name,
+                        scannedCount = index,
+                        totalCount = files.size,
+                        threatsFound = threats
+                    )
                 )
-            )
+            }
             val result = scanSingleFile(file, maxBytes, settings)
-            if (result.isThreat) threats++
+            if (result.isThreat) {
+                threats++
+                lastEmitMs = 0L // emit updated threat count immediately on next tick
+            }
             results.add(result)
         }
 
@@ -123,23 +131,31 @@ class FileScanner(
         }
 
         val results = mutableListOf<FileScanResult>()
-        val maxBytes = settings.maxFileSizeMb * 1024L * 1024L
+        val maxBytes = settings.maxFileSizeBytes
         var threats = 0
 
+        var lastEmitMs = 0L
         files.forEachIndexed { index, file ->
             coroutineContext.ensureActive()
-            onProgress(
-                ScanProgress(
-                    isScanning = true,
-                    label = "Deep Scan • Internal + SD",
-                    currentItem = file.name,
-                    scannedCount = index,
-                    totalCount = files.size,
-                    threatsFound = threats
+            val now = System.currentTimeMillis()
+            if (index == 0 || index == files.lastIndex || now - lastEmitMs >= 75L) {
+                lastEmitMs = now
+                onProgress(
+                    ScanProgress(
+                        isScanning = true,
+                        label = "Deep Scan • Internal + SD",
+                        currentItem = file.name,
+                        scannedCount = index,
+                        totalCount = files.size,
+                        threatsFound = threats
+                    )
                 )
-            )
+            }
             val result = scanSingleFile(file, maxBytes, settings)
-            if (result.isThreat) threats++
+            if (result.isThreat) {
+                threats++
+                lastEmitMs = 0L
+            }
             results.add(result)
         }
 
@@ -203,21 +219,29 @@ class FileScanner(
         val results = mutableListOf<FileScanResult>()
         var threats = 0
 
+        var lastEmitMs = 0L
         collected.forEachIndexed { index, (doc, path) ->
             coroutineContext.ensureActive()
             val name = doc.name ?: "unknown"
-            onProgress(
-                ScanProgress(
-                    isScanning = true,
-                    label = "Scanning folder",
-                    currentItem = name,
-                    scannedCount = index,
-                    totalCount = collected.size,
-                    threatsFound = threats
+            val now = System.currentTimeMillis()
+            if (index == 0 || index == collected.lastIndex || now - lastEmitMs >= 75L) {
+                lastEmitMs = now
+                onProgress(
+                    ScanProgress(
+                        isScanning = true,
+                        label = "Scanning folder",
+                        currentItem = name,
+                        scannedCount = index,
+                        totalCount = collected.size,
+                        threatsFound = threats
+                    )
                 )
-            )
+            }
             val result = scanDocument(doc.uri, name, path, doc.length(), settings)
-            if (result.isThreat) threats++
+            if (result.isThreat) {
+                threats++
+                lastEmitMs = 0L
+            }
             results.add(result)
         }
 
@@ -297,7 +321,7 @@ class FileScanner(
         sizeBytes: Long,
         settings: ScannerSettings
     ): FileScanResult {
-        val maxBytes = settings.maxFileSizeMb * 1024L * 1024L
+        val maxBytes = settings.maxFileSizeBytes
         if (sizeBytes > maxBytes) {
             return skippedResult(
                 fileName,

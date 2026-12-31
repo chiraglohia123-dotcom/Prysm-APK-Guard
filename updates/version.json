@@ -1,8 +1,8 @@
 {
-  "versionCode": 6,
-  "versionName": "2.1.0",
-  "apkUrl": "https://raw.githubusercontent.com/chiraglohia123-dotcom/Prysm-APK-Guard/main/updates/Prysm-APK-Guard-2.1.0.apk",
-  "sha256": "5864a1cfae5d1d6d011363fc1cbae02a2b4d54ba5e13dc300ac95dbf921ec494",
-  "notes": "Adds separate Full Scan, Internal Scan, and SD Card Scan buttons (with StorageManager SD detection + folder picker fallback), working shared thumbnail/temp Cache Memory cleaner and dedicated Clean RAM button (KILL_BACKGROUND_PROCESSES), and a complete animated Liquid Flow glass UI redesign.",
-  "publishedAt": "2026-12-29T18:05:00Z"
+  "versionCode": 18,
+  "versionName": "1.0.0",
+  "apkUrl": "https://raw.githubusercontent.com/chiraglohia123-dotcom/Prysm-APK-Guard/main/updates/Prysm-APK-Guard-1.0.0.apk",
+  "sha256": "b64f987c1c31905ef88b995257cb4bc6fc7ee3f7efc724d166648ddd0650660b",
+  "notes": "Prysm APK Guard v1.0.0 Final Release: Animated Prysm Shield logo energy core with shield-shaped progress trace and liquid fill, crystal-clear magnifying Liquid Glass sliding bottom bar, redesigned Apps tab with real app icons and View/Edit/Remove buttons, Liquid Flow glass Vault & Tools with smooth collapsible dropdowns, Unlimited max scan file size, clickable Prysm logo App Menu & About sheet, Quick Remove Threats dialog, unified Full Scan (Apps + Files) with ~75 ms smooth throttling, Android 14–17 honest RAM cleaner with Force Stop shortcut, and HTTPS SHA-256 verified auto-updating virus definitions.",
+  "publishedAt": "2026-12-31T13:49:00Z"
 }

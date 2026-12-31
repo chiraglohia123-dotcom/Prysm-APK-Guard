@@ -52,7 +52,7 @@ class AppScanner(
             val apkPath = appInfo.sourceDir ?: ""
             val apkFile = File(apkPath)
             val apkSize = if (apkFile.exists()) apkFile.length() else 0L
-            val apkHash = if (apkFile.exists() && apkFile.canRead() && apkSize <= 120L * 1024 * 1024) {
+            val apkHash = if (apkFile.exists() && apkFile.canRead() && apkSize <= settings.maxFileSizeBytes) {
                 runCatching { apkFile.inputStream().buffered().use { HashUtils.sha256Stream(it) } }.getOrDefault("")
             } else {
                 ""

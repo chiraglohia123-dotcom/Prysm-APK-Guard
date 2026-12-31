@@ -112,13 +112,16 @@ data class AppRiskResult(
 data class ScanProgress(
     val isScanning: Boolean = false,
     val label: String = "",
+    val phase: String = "",
     val currentItem: String = "",
     val scannedCount: Int = 0,
     val totalCount: Int = 0,
-    val threatsFound: Int = 0
+    val threatsFound: Int = 0,
+    val overallFraction: Float? = null
 ) {
     val fraction: Float
-        get() = if (totalCount > 0) (scannedCount.toFloat() / totalCount).coerceIn(0f, 1f) else 0f
+        get() = overallFraction?.coerceIn(0f, 1f)
+            ?: if (totalCount > 0) (scannedCount.toFloat() / totalCount).coerceIn(0f, 1f) else 0f
 }
 
 data class ScanSession(
@@ -146,9 +149,13 @@ data class QuarantineItem(
 data class ScannerSettings(
     val deepArchiveInspection: Boolean = true,
     val strictSideloadWarnings: Boolean = true,
-    val maxFileSizeMb: Int = 50,
+    val maxFileSizeMb: Int = 0, // 0 = Unlimited
     val includeHiddenFiles: Boolean = true
-)
+) {
+    val isUnlimitedFileSize: Boolean get() = maxFileSizeMb <= 0
+    val maxFileSizeBytes: Long
+        get() = if (maxFileSizeMb <= 0) Long.MAX_VALUE else maxFileSizeMb * 1024L * 1024L
+}
 
 enum class DashboardTab(val label: String) {
     SHIELD("Shield"),
@@ -199,7 +206,10 @@ data class RamCleanupResult(
     val appsStoppedCount: Int,
     val ramBeforeBytes: Long,
     val ramAfterBytes: Long,
-    val totalRamBytes: Long
+    val totalRamBytes: Long,
+    val ownHeapFreedBytes: Long = 0L,
+    val restrictedByOs: Boolean = false,
+    val androidReleaseLabel: String = ""
 ) {
     val reclaimedBytes: Long get() = (ramAfterBytes - ramBeforeBytes).coerceAtLeast(0L)
 }

@@ -200,53 +200,75 @@ class SystemOptimizer(private val context: Context) {
     }
 
     /**
-     * Stops cached/idle background user apps using Android's official killBackgroundProcesses API,
-     * runs JVM GC for Prysm's own heap, waits briefly for kernel reclamation, and measures real RAM delta.
+     * Reclaims Prysm's own JVM heap and, on Android 8–13 (API 26–33), requests the OS to stop
+     * cached background processes (including updated/launchable user apps such as browsers).
+     * On Android 14+ (API 34+, including 15–17), Google restricts killBackgroundProcesses() to
+     * the caller's own package only — so we report that honestly instead of claiming fake kills.
      */
     suspend fun cleanRam(): RamCleanupResult = withContext(Dispatchers.IO) {
         val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
         val beforeMi = ActivityManager.MemoryInfo()
         am?.getMemoryInfo(beforeMi)
 
-        val selfPkg = context.packageName
-        val launcherPkg = runCatching {
-            val homeIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
-            context.packageManager.resolveActivity(homeIntent, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName
-        }.getOrNull()
+        val runtime = Runtime.getRuntime()
+        val heapBefore = (runtime.totalMemory() - runtime.freeMemory()).coerceAtLeast(0L)
+        val restrictedByOs = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
+        val releaseLabel = Build.VERSION.RELEASE ?: "API ${Build.VERSION.SDK_INT}"
 
-        val targets = mutableSetOf<String>()
+        var sentCount = 0
+        if (!restrictedByOs && am != null) {
+            val selfPkg = context.packageName
+            val pm = context.packageManager
+            val launcherPkg = runCatching {
+                val homeIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+                pm.resolveActivity(homeIntent, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName
+            }.getOrNull()
 
-        // Active cached/background processes visible to ActivityManager
-        am?.runningAppProcesses?.forEach { proc ->
-            if (proc.importance >= ActivityManager.RunningAppProcessInfo.IMPORTANCE_BACKGROUND) {
-                proc.pkgList?.forEach { pkg ->
-                    if (pkg != selfPkg && pkg != launcherPkg && pkg != "android" && pkg != "com.android.systemui") {
-                        targets.add(pkg)
+            val protectedPkgs = setOfNotNull(
+                selfPkg,
+                launcherPkg,
+                "android",
+                "com.android.systemui",
+                "com.android.phone",
+                "com.android.settings"
+            )
+
+            val targets = mutableSetOf<String>()
+
+            // Active cached/background processes visible to ActivityManager
+            am.runningAppProcesses?.forEach { proc ->
+                if (proc.importance >= ActivityManager.RunningAppProcessInfo.IMPORTANCE_CACHED) {
+                    proc.pkgList?.forEach { pkg ->
+                        if (pkg !in protectedPkgs) {
+                            targets.add(pkg)
+                        }
                     }
                 }
             }
-        }
 
-        // Installed non-system user apps (Android ignores any foreground/protected/active-service app safely)
-        val installed = runCatching {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                context.packageManager.getInstalledApplications(PackageManager.ApplicationInfoFlags.of(0L))
-            } else {
-                @Suppress("DEPRECATION")
-                context.packageManager.getInstalledApplications(0)
+            // Installed user apps + launchable updated system apps (e.g. Chrome, YouTube, Maps, Gmail)
+            val installed = runCatching {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    pm.getInstalledApplications(PackageManager.ApplicationInfoFlags.of(0L))
+                } else {
+                    @Suppress("DEPRECATION")
+                    pm.getInstalledApplications(0)
+                }
+            }.getOrDefault(emptyList())
+
+            for (app in installed) {
+                val pkg = app.packageName
+                if (pkg in protectedPkgs) continue
+                val isSystem = (app.flags and ApplicationInfo.FLAG_SYSTEM) != 0
+                val isUpdatedSystem = (app.flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
+                val hasLauncher = !isSystem || isUpdatedSystem && runCatching {
+                    pm.getLaunchIntentForPackage(pkg) != null
+                }.getOrDefault(false)
+                if (hasLauncher) {
+                    targets.add(pkg)
+                }
             }
-        }.getOrDefault(emptyList())
 
-        for (app in installed) {
-            val isSystem = (app.flags and ApplicationInfo.FLAG_SYSTEM) != 0
-            val pkg = app.packageName
-            if (!isSystem && pkg != selfPkg && pkg != launcherPkg) {
-                targets.add(pkg)
-            }
-        }
-
-        var sentCount = 0
-        if (am != null) {
             for (pkg in targets) {
                 val ok = runCatching {
                     am.killBackgroundProcesses(pkg)
@@ -256,8 +278,12 @@ class SystemOptimizer(private val context: Context) {
             }
         }
 
+        // Reclaim Prysm's own managed heap memory
         System.gc()
-        delay(450L)
+        delay(if (restrictedByOs) 250L else 650L)
+
+        val heapAfter = (runtime.totalMemory() - runtime.freeMemory()).coerceAtLeast(0L)
+        val ownHeapFreed = (heapBefore - heapAfter).coerceAtLeast(0L)
 
         val afterMi = ActivityManager.MemoryInfo()
         am?.getMemoryInfo(afterMi)
@@ -266,7 +292,10 @@ class SystemOptimizer(private val context: Context) {
             appsStoppedCount = sentCount,
             ramBeforeBytes = beforeMi.availMem,
             ramAfterBytes = afterMi.availMem,
-            totalRamBytes = afterMi.totalMem
+            totalRamBytes = afterMi.totalMem,
+            ownHeapFreedBytes = ownHeapFreed,
+            restrictedByOs = restrictedByOs,
+            androidReleaseLabel = releaseLabel
         )
     }
 

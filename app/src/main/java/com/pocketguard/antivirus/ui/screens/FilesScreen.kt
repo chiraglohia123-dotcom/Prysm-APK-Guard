@@ -134,7 +134,7 @@ fun FilesScreen(
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     com.pocketguard.antivirus.ui.components.GradientActionButton(
-                        text = "Full Scan (Internal + SD Card)",
+                        text = "Full Scan (Apps + Files)",
                         icon = Icons.Rounded.Download,
                         enabled = !state.progress.isScanning,
                         onClick = onScanAllStorage

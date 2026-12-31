@@ -71,11 +71,16 @@ data class PocketGuardUiState(
     val urlScanResult: UrlScanResult? = null,
     val selectedFileResult: FileScanResult? = null,
     val selectedAppResult: AppRiskResult? = null,
+    val showQuickRemoveDialog: Boolean = false,
+    val pendingUninstallQueue: List<AppRiskResult> = emptyList(),
+    val pendingUninstallPackage: String? = null,
     val bannerMessage: String? = null
 ) {
-    val activeFileThreats: Int get() = fileResults.count { it.isThreat && !it.quarantined }
+    val threatFiles: List<FileScanResult> get() = fileResults.filter { it.isThreat && !it.quarantined }
+    val threatApps: List<AppRiskResult> get() = appResults.filter { it.riskScore >= 60 }
+    val activeFileThreats: Int get() = threatFiles.size
     val activeFileSuspicious: Int get() = fileResults.count { it.isSuspicious && !it.quarantined }
-    val highRiskApps: Int get() = appResults.count { it.riskScore >= 60 }
+    val highRiskApps: Int get() = threatApps.size
     val suspiciousApps: Int get() = appResults.count { it.riskScore in 15..59 }
     val lastScanMillis: Long? get() = scanHistory.firstOrNull()?.timestampMillis
 }
@@ -135,6 +140,158 @@ class PocketGuardViewModel(application: Application) : AndroidViewModel(applicat
                 updateConfig = reloadedConfig,
                 signatureVersion = signatures.version,
                 signatureCount = signatures.totalSignatures
+            )
+        }
+    }
+
+    fun openQuickRemoveDialog() {
+        val state = _uiState.value
+        val hasAnyRemovable = state.threatFiles.isNotEmpty() ||
+            state.threatApps.isNotEmpty() ||
+            state.activeFileSuspicious > 0 ||
+            state.suspiciousApps > 0
+        if (!hasAnyRemovable) {
+            _uiState.update { it.copy(bannerMessage = "No threats or flagged items found yet. Run a scan first.") }
+            return
+        }
+        _uiState.update { it.copy(showQuickRemoveDialog = true) }
+    }
+
+    fun dismissQuickRemoveDialog() {
+        _uiState.update { it.copy(showQuickRemoveDialog = false) }
+    }
+
+    /**
+     * Permanently deletes (or quarantines) user-confirmed flagged files and queues
+     * user-confirmed non-system flagged apps for Android's official uninstall dialog.
+     */
+    fun confirmQuickRemove(
+        selectedFileIds: Set<String>,
+        selectedAppPackages: Set<String>,
+        quarantineFilesInstead: Boolean = false
+    ) {
+        viewModelScope.launch {
+            val state = _uiState.value
+            val filesToHandle = state.fileResults.filter { it.id in selectedFileIds && !it.quarantined }
+            val appsToQueue = state.appResults.filter { it.packageName in selectedAppPackages && !it.isSystemApp }
+
+            var handledCount = 0
+            val removedIds = mutableSetOf<String>()
+            val quarantinedIds = mutableSetOf<String>()
+            var fileErrors = 0
+
+            for (file in filesToHandle) {
+                if (quarantineFilesInstead && file.filePath != null) {
+                    quarantineManager.quarantineFile(file)
+                        .onSuccess {
+                            quarantinedIds.add(file.id)
+                            handledCount++
+                        }
+                        .onFailure { fileErrors++ }
+                } else {
+                    val deleted = when {
+                        file.filePath != null -> runCatching { File(file.filePath).delete() }.getOrDefault(false)
+                        file.contentUri != null -> fileScanner.deleteSafDocument(file.contentUri)
+                        else -> false
+                    }
+                    if (deleted) {
+                        removedIds.add(file.id)
+                        handledCount++
+                    } else {
+                        fileErrors++
+                    }
+                }
+            }
+
+            val nextPkg = appsToQueue.firstOrNull()?.packageName
+            val remainingQueue = if (appsToQueue.size > 1) appsToQueue.drop(1) else emptyList()
+
+            val summaryParts = mutableListOf<String>()
+            if (removedIds.isNotEmpty()) summaryParts.add("${removedIds.size} file(s) permanently deleted")
+            if (quarantinedIds.isNotEmpty()) summaryParts.add("${quarantinedIds.size} file(s) quarantined")
+            if (fileErrors > 0) summaryParts.add("$fileErrors file(s) could not be modified")
+            if (appsToQueue.isNotEmpty()) summaryParts.add("confirm uninstall for ${appsToQueue.size} app(s)")
+
+            _uiState.update { current ->
+                current.copy(
+                    showQuickRemoveDialog = false,
+                    fileResults = current.fileResults
+                        .filterNot { it.id in removedIds }
+                        .map { if (it.id in quarantinedIds) it.copy(quarantined = true) else it },
+                    quarantineItems = if (quarantinedIds.isNotEmpty()) quarantineManager.listItems() else current.quarantineItems,
+                    pendingUninstallQueue = remainingQueue,
+                    pendingUninstallPackage = nextPkg,
+                    memoryStats = optimizer.getMemoryStats(),
+                    bannerMessage = summaryParts.joinToString(" • ").ifEmpty { "Nothing selected to remove." }
+                )
+            }
+        }
+    }
+
+    fun consumePendingUninstall() {
+        _uiState.update { it.copy(pendingUninstallPackage = null) }
+    }
+
+    fun launchNextQueuedUninstall() {
+        _uiState.update { state ->
+            val next = state.pendingUninstallQueue.firstOrNull() ?: return@update state
+            state.copy(
+                pendingUninstallPackage = next.packageName,
+                pendingUninstallQueue = state.pendingUninstallQueue.drop(1)
+            )
+        }
+    }
+
+    fun clearUninstallQueue() {
+        _uiState.update {
+            it.copy(
+                pendingUninstallQueue = emptyList(),
+                pendingUninstallPackage = null,
+                bannerMessage = "Remaining app uninstalls skipped."
+            )
+        }
+    }
+
+    /**
+     * Prunes any apps that the user just uninstalled so threat counts drop immediately
+     * when returning from Android's uninstall confirmation dialog.
+     */
+    fun onAppResumed() {
+        refreshPermissions()
+        refreshAutoSyncState()
+        refreshTelemetry()
+
+        val pm = getApplication<Application>().packageManager
+        _uiState.update { state ->
+            if (state.appResults.isEmpty() && state.pendingUninstallQueue.isEmpty()) {
+                return@update state
+            }
+            val stillInstalled = state.appResults.filter { app ->
+                runCatching {
+                    pm.getPackageInfo(app.packageName, 0)
+                    true
+                }.getOrDefault(false)
+            }
+            val stillQueued = state.pendingUninstallQueue.filter { app ->
+                runCatching {
+                    pm.getPackageInfo(app.packageName, 0)
+                    true
+                }.getOrDefault(false)
+            }
+            val removedCount = state.appResults.size - stillInstalled.size
+            val message = if (removedCount > 0) {
+                if (stillQueued.isNotEmpty()) {
+                    "Uninstalled $removedCount app(s). ${stillQueued.size} more queued — tap Continue Uninstall."
+                } else {
+                    "Removed $removedCount malicious/risky app(s)."
+                }
+            } else {
+                state.bannerMessage
+            }
+            state.copy(
+                appResults = stillInstalled,
+                pendingUninstallQueue = stillQueued,
+                bannerMessage = message
             )
         }
     }
@@ -352,31 +509,117 @@ class PocketGuardViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
-    fun scanAllStorage(switchToFilesTab: Boolean = true) {
-        if (!fileScanner.hasDirectStorageAccess()) {
-            _uiState.update {
-                it.copy(bannerMessage = "Enable direct storage access for Full Scan (Internal + SD Card).")
+    /**
+     * Unified Full Scan:
+     *   Phase 1 (0%–25%): Audits all installed user apps & APK hashes.
+     *   Phase 2 (25%–100%): Scans all accessible Internal + removable SD card files.
+     * Keeps the user on the Shield screen by default so the round orb shows live progress.
+     */
+    fun scanAllStorage(switchToFilesTab: Boolean = false) {
+        currentScanJob?.cancel()
+        currentScanJob = viewModelScope.launch {
+            val start = System.currentTimeMillis()
+            if (switchToFilesTab) {
+                _uiState.update { it.copy(activeTab = DashboardTab.FILES) }
             }
-            return
-        }
-        val roots = optimizer.discoverStorageRoots()
-        if (roots.isEmpty()) {
-            _uiState.update { it.copy(bannerMessage = "No readable storage volumes found.") }
-            return
-        }
-        launchFileScan(
-            sessionType = "Full Scan (${roots.joinToString(" + ") { it.first }})",
-            switchToFilesTab = switchToFilesTab
-        ) {
-            fileScanner.scanAllStorage(
-                roots = roots,
-                settings = _uiState.value.settings,
-                onProgress = { progress -> _uiState.update { it.copy(progress = progress) } }
-            )
+            try {
+                // Phase 1: Installed Apps & APK Audit (0% -> 25%)
+                val hasStorage = fileScanner.hasDirectStorageAccess()
+                val roots = if (hasStorage) optimizer.discoverStorageRoots() else emptyList()
+                val appWeight = if (roots.isNotEmpty()) 0.25f else 1.0f
+
+                val appResults = appScanner.scanInstalledApps(
+                    includeSystemApps = false,
+                    settings = _uiState.value.settings,
+                    onProgress = { p ->
+                        _uiState.update {
+                            it.copy(
+                                progress = p.copy(
+                                    label = "Full Scan • Apps",
+                                    phase = "APPS",
+                                    overallFraction = p.fraction * appWeight
+                                )
+                            )
+                        }
+                    }
+                )
+                val appThreats = appResults.count { it.riskScore >= 60 }
+                val appSuspicious = appResults.count { it.riskScore in 15..59 }
+                _uiState.update { it.copy(appResults = appResults) }
+
+                // Phase 2: Full Storage Files Scan (25% -> 100%) if direct access is available
+                val fileResults = if (roots.isNotEmpty()) {
+                    fileScanner.scanAllStorage(
+                        roots = roots,
+                        settings = _uiState.value.settings,
+                        onProgress = { p ->
+                            _uiState.update {
+                                it.copy(
+                                    progress = p.copy(
+                                        label = "Full Scan • Files",
+                                        phase = "FILES",
+                                        threatsFound = appThreats + p.threatsFound,
+                                        overallFraction = appWeight + (p.fraction * (1f - appWeight))
+                                    )
+                                )
+                            }
+                        }
+                    )
+                } else {
+                    emptyList()
+                }
+
+                val duration = System.currentTimeMillis() - start
+                val fileThreats = fileResults.count { it.isThreat }
+                val fileSuspicious = fileResults.count { it.isSuspicious }
+                val totalThreats = appThreats + fileThreats
+                val totalSuspicious = appSuspicious + fileSuspicious
+                val totalScanned = appResults.size + fileResults.size
+                val sessionLabel = if (roots.isNotEmpty()) {
+                    "Full Scan (Apps + ${roots.joinToString(" + ") { it.first }})"
+                } else {
+                    "Full Scan (Apps only)"
+                }
+
+                val history = repository.recordSession(
+                    ScanSession(
+                        id = UUID.randomUUID().toString(),
+                        type = sessionLabel,
+                        timestampMillis = System.currentTimeMillis(),
+                        itemsScanned = totalScanned,
+                        threatsFound = totalThreats,
+                        suspiciousFound = totalSuspicious,
+                        durationMillis = duration
+                    )
+                )
+
+                _uiState.update { state ->
+                    state.copy(
+                        appResults = appResults,
+                        fileResults = if (roots.isNotEmpty()) fileResults else state.fileResults,
+                        scanHistory = history,
+                        progress = ScanProgress(isScanning = false),
+                        bannerMessage = if (roots.isNotEmpty()) {
+                            "Full Scan finished: ${appResults.size} apps & ${fileResults.size} files • $totalThreats threat(s), $totalSuspicious warning(s)."
+                        } else {
+                            "Scanned ${appResults.size} apps ($appThreats threat(s)). Enable All Files Access to also scan Internal + SD files."
+                        }
+                    )
+                }
+            } catch (_: CancellationException) {
+                _uiState.update { it.copy(progress = ScanProgress(isScanning = false)) }
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(
+                        progress = ScanProgress(isScanning = false),
+                        bannerMessage = "Full Scan error: ${e.message ?: "unknown error"}"
+                    )
+                }
+            }
         }
     }
 
-    fun scanInternalStorage(switchToFilesTab: Boolean = true) {
+    fun scanInternalStorage(switchToFilesTab: Boolean = false) {
         if (!fileScanner.hasDirectStorageAccess()) {
             _uiState.update {
                 it.copy(bannerMessage = "Enable direct storage access to scan Internal Storage.")
@@ -395,7 +638,9 @@ class PocketGuardViewModel(application: Application) : AndroidViewModel(applicat
             fileScanner.scanAllStorage(
                 roots = roots,
                 settings = _uiState.value.settings,
-                onProgress = { progress -> _uiState.update { it.copy(progress = progress) } }
+                onProgress = { progress ->
+                    _uiState.update { it.copy(progress = progress.copy(phase = "INTERNAL")) }
+                }
             )
         }
     }
@@ -425,7 +670,9 @@ class PocketGuardViewModel(application: Application) : AndroidViewModel(applicat
             fileScanner.scanAllStorage(
                 roots = sdRoots,
                 settings = _uiState.value.settings,
-                onProgress = { progress -> _uiState.update { it.copy(progress = progress) } }
+                onProgress = { progress ->
+                    _uiState.update { it.copy(progress = progress.copy(phase = "SD CARD")) }
+                }
             )
         }
         return true
@@ -459,15 +706,21 @@ class PocketGuardViewModel(application: Application) : AndroidViewModel(applicat
             val result = optimizer.cleanRam()
             val updatedStats = optimizer.getMemoryStats()
             val reclaimedText = com.pocketguard.antivirus.ui.components.formatBytes(result.reclaimedBytes)
+            val heapFreedText = com.pocketguard.antivirus.ui.components.formatBytes(result.ownHeapFreedBytes)
             _uiState.update {
                 it.copy(
                     isCleaningRam = false,
                     lastRamCleanup = result,
                     memoryStats = updatedStats,
-                    bannerMessage = if (result.reclaimedBytes > 0L) {
-                        "RAM cleaned: $reclaimedText freed (${result.appsStoppedCount} background app(s) signalled)."
-                    } else {
-                        "Sent stop signal to ${result.appsStoppedCount} background app(s). Android keeps some memory cached for fast launch."
+                    bannerMessage = when {
+                        result.restrictedByOs -> {
+                            val osLabel = result.androidReleaseLabel.ifBlank { "14+" }
+                            "Android $osLabel blocks apps from closing other apps' RAM. Freed $heapFreedText from Prysm — tap Manage Apps to Force Stop heavy apps."
+                        }
+                        result.reclaimedBytes > 0L ->
+                            "RAM cleaned: $reclaimedText freed (${result.appsStoppedCount} background app(s) signalled)."
+                        else ->
+                            "Signalled ${result.appsStoppedCount} background app(s). Freed $heapFreedText from Prysm."
                     }
                 )
             }
@@ -700,6 +953,16 @@ class PocketGuardViewModel(application: Application) : AndroidViewModel(applicat
         val updated = transform(_uiState.value.settings)
         repository.saveSettings(updated)
         _uiState.update { it.copy(settings = updated) }
+    }
+
+    fun clearScanHistory() {
+        repository.clearHistory()
+        _uiState.update {
+            it.copy(
+                scanHistory = emptyList(),
+                bannerMessage = "Scan history cleared."
+            )
+        }
     }
 
     private fun launchFileScan(

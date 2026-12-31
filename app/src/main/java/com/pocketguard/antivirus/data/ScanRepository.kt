@@ -61,14 +61,20 @@ class ScanRepository(baseDir: File) {
     }
 
     @Synchronized
+    fun clearHistory() {
+        if (historyFile.exists()) historyFile.delete()
+    }
+
+    @Synchronized
     fun loadSettings(): ScannerSettings {
         if (!settingsFile.exists()) return ScannerSettings()
         return runCatching {
             val obj = JSONObject(settingsFile.readText())
+            val rawMb = obj.optInt("maxFileSizeMb", 0)
             ScannerSettings(
                 deepArchiveInspection = obj.optBoolean("deepArchiveInspection", true),
                 strictSideloadWarnings = obj.optBoolean("strictSideloadWarnings", true),
-                maxFileSizeMb = obj.optInt("maxFileSizeMb", 50).coerceIn(10, 250),
+                maxFileSizeMb = if (rawMb <= 0) 0 else rawMb.coerceIn(10, 500),
                 includeHiddenFiles = obj.optBoolean("includeHiddenFiles", true)
             )
         }.getOrDefault(ScannerSettings())
